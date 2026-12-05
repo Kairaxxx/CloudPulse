@@ -1,0 +1,45 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# --- Virtual environment (create locally with `python -m venv venv`) ---
+venv/
+env/
+
+# --- PyInstaller build output ---
+build/
+dist/
+*.spec
+*.exe
+
+# --- CloudPulse runtime data (never commit personal data) ---
+config.local.json
+state.json
+logs/
+*.log
+
+# --- Local debug / scratch artifacts (not project files) ---
+_crash*
+_dbg*
+_p*
+_q*
+_real*
+_run*
+_smoke*
+_t*
+_g1.txt
+_g2.txt
+*.scratch
+
+# --- Personal / local files ---
+*.local.json
+.env
+
+# --- Editors / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

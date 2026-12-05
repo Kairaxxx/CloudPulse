@@ -1,0 +1,133 @@
+{
+  "app": {
+    "name": "CloudPulse",
+    "version": "1.5.2"
+  },
+  "theme": {
+    "selected": "obsidian",
+    "accent": "#8B5CF6",
+    "glow": true
+  },
+  "ui": {
+    "language": "ru",
+    "width": 980,
+    "height": 660,
+    "opacity_pct": 100,
+    "tray_enabled": true,
+    "hotkey_enabled": true,
+    "start_page": 0
+  },
+  "telemetry": {
+    "interval_ms": 500,
+    "history_seconds": 60,
+    "ping_target": "1.1.1.1",
+    "ping_timeout_ms": 1000,
+    "gpu_sample_every": 2,
+    "wmi_sample_every": 4,
+    "culprit_sample_every": 2,
+    "net_unit": "mbps"
+  },
+  "profiles": {
+    "active": "max_fps",
+    "defs": {
+      "max_fps": {
+        "enabled": [
+          "scheduler",
+          "svc_telemetry",
+          "search_uwp",
+          "game_dvr",
+          "visual_fx",
+          "power_plan",
+          "ram_shader",
+          "net_stack",
+          "game_qos",
+          "dns_refresh",
+          "core_parking",
+          "fullscreen_opt",
+          "io_priority",
+          "mmcss",
+          "gpu_sched",
+          "bloat_tips",
+          "hibernation_off",
+          "sysmain"
+        ]
+      },
+      "low_latency": {
+        "enabled": [
+          "scheduler",
+          "net_stack",
+          "game_qos",
+          "mmcss",
+          "core_parking"
+        ]
+      },
+      "chill": {
+        "enabled": [
+          "power_plan",
+          "dns_refresh",
+          "visual_fx",
+          "game_dvr"
+        ]
+      },
+      "custom": {
+        "enabled": [
+          "net_stack",
+          "game_dvr",
+          "scheduler",
+          "mmcss"
+        ]
+      }
+    }
+  },
+  "tweaks": {
+    "qos_dscp": 46,
+    "ram_clean_min_mb": 64,
+    "ram_clean_max_targets": 24
+  },
+  "radar": {
+    "auto_start": true,
+    "packets": 4,
+    "timeout_ms": 1200,
+    "pause_ms": 2500,
+    "servers": [
+      {"id": "moscow", "name": "Москва / Moscow", "region": "russia_cis", "host": "www.yandex.ru", "port": 443},
+      {"id": "spb", "name": "Санкт-Петербург / St. Petersburg", "region": "russia_cis", "host": "www.vk.com", "port": 443},
+      {"id": "ekb", "name": "Екатеринбург / Yekaterinburg", "region": "russia_cis", "host": "www.e1.ru", "port": 443},
+      {"id": "nsk", "name": "Новосибирск / Novosibirsk", "region": "russia_cis", "host": "www.ngs.ru", "port": 443},
+      {"id": "khv", "name": "Хабаровск / Khabarovsk", "region": "russia_cis", "host": "www.khv.ru", "port": 443},
+      {"id": "vvo", "name": "Владивосток / Vladivostok", "region": "russia_cis", "host": "www.vl.ru", "port": 443},
+      {"id": "sam", "name": "Самара / Samara", "region": "russia_cis", "host": "www.samara.ru", "port": 443},
+      {"id": "rov", "name": "Ростов-на-Дону / Rostov-on-Don", "region": "russia_cis", "host": "www.rostov.ru", "port": 443},
+      {"id": "krd", "name": "Краснодар / Krasnodar", "region": "russia_cis", "host": "www.kuban.ru", "port": 443},
+      {"id": "kzn", "name": "Казань / Kazan", "region": "russia_cis", "host": "www.tatar.ru", "port": 443},
+      {"id": "ala", "name": "Алматы / Almaty", "region": "russia_cis", "host": "www.ps.kz", "port": 443},
+      {"id": "fra", "name": "Франкфурт / Frankfurt", "region": "europe", "host": "www.hetzner.com", "port": 443},
+      {"id": "sto", "name": "Стокгольм / Stockholm", "region": "europe", "host": "www.netnod.se", "port": 443},
+      {"id": "waw", "name": "Варшава / Warsaw", "region": "europe", "host": "www.onet.pl", "port": 443},
+      {"id": "ams", "name": "Амстердам / Amsterdam", "region": "europe", "host": "www.transip.nl", "port": 443},
+      {"id": "hel", "name": "Хельсинки / Helsinki", "region": "europe", "host": "www.hetzner.fi", "port": 443},
+      {"id": "lon", "name": "Лондон / London", "region": "europe", "host": "www.bbc.co.uk", "port": 443},
+      {"id": "par", "name": "Париж / Paris", "region": "europe", "host": "www.ovh.com", "port": 443},
+      {"id": "mad", "name": "Мадрид / Madrid", "region": "europe", "host": "www.telefonica.es", "port": 443},
+      {"id": "vie", "name": "Вена / Vienna", "region": "europe", "host": "www.a1.net", "port": 443},
+      {"id": "ist", "name": "Стамбул / Istanbul", "region": "europe", "host": "www.ttnet.com.tr", "port": 443},
+      {"id": "tyo", "name": "Токио / Tokyo", "region": "asia", "host": "www.nic.ad.jp", "port": 443},
+      {"id": "sel", "name": "Сеул / Seoul", "region": "asia", "host": "www.naver.com", "port": 443},
+      {"id": "sgp", "name": "Сингапур / Singapore", "region": "asia", "host": "sgp-ping.vultr.com", "port": 443},
+      {"id": "hkg", "name": "Гонконг / Hong Kong", "region": "asia", "host": "hkg-ping.vultr.com", "port": 443},
+      {"id": "tpe", "name": "Тайбэй / Taipei", "region": "asia", "host": "tpe-ping.vultr.com", "port": 443},
+      {"id": "dxb", "name": "Дубай / Dubai", "region": "asia", "host": "dxb-ping.vultr.com", "port": 443},
+      {"id": "syd", "name": "Сидней / Sydney", "region": "asia", "host": "syd-ping.vultr.com", "port": 443},
+      {"id": "nyc", "name": "Нью-Йорк / New York", "region": "americas", "host": "nyc-ping.vultr.com", "port": 443},
+      {"id": "ash", "name": "Ашберн / Ashburn", "region": "americas", "host": "ash-ping.vultr.com", "port": 443},
+      {"id": "dal", "name": "Даллас / Dallas", "region": "americas", "host": "dal-ping.vultr.com", "port": 443},
+      {"id": "lax", "name": "Лос-Анджелес / Los Angeles", "region": "americas", "host": "lax-ping.vultr.com", "port": 443},
+      {"id": "chi", "name": "Чикаго / Chicago", "region": "americas", "host": "chi-ping.vultr.com", "port": 443}
+    ],
+    "custom": []
+  },
+  "dns": {
+    "query_name": "example.com",
+    "queries_per_server": 3
+  }
+}

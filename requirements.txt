@@ -1,0 +1,9 @@
+# CloudPulse v1.0 — runtime dependencies
+PyQt6>=6.6
+psutil>=5.9
+# Optional: GPU / thermal-zone fallbacks when nvidia-smi is unavailable
+# (the app degrades gracefully if these are missing)
+wmi>=1.5.1; sys_platform == "win32"
+pywin32>=306; sys_platform == "win32"
+# Build only:
+pyinstaller>=6.0
