@@ -7,10 +7,13 @@ keep a buttery 60 FPS and the UI thread is never blocked.
 
 from __future__ import annotations
 
+import logging
 import time
 
 from PyQt6.QtCore import QEasingCurve, QPropertyAnimation, QTimer
 from PyQt6.QtWidgets import QWidget
+
+log = logging.getLogger(__name__)
 
 # Single source of truth for the cloud-like page transition.
 TRANSITION_MS = 220
@@ -78,11 +81,15 @@ def animate_number(label, target: float, suffix: str = "",
     span = duration / 1000.0
 
     def _tick() -> None:
-        k = min(1.0, (time.monotonic() - began) / span)
-        eased = 1.0 - (1.0 - k) ** 3
-        value = start + (target - start) * eased
-        label.setText(f"{value:.{decimals}f}{suffix}")
-        if k >= 1.0:
+        try:
+            k = min(1.0, (time.monotonic() - began) / span)
+            eased = 1.0 - (1.0 - k) ** 3
+            value = start + (target - start) * eased
+            label.setText(f"{value:.{decimals}f}{suffix}")
+            if k >= 1.0:
+                timer.stop()
+        except Exception:  # noqa: BLE001 - animation must never abort
+            log.exception("counter animation failed")
             timer.stop()
 
     timer.timeout.connect(_tick)

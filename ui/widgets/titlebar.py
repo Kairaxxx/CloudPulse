@@ -2,7 +2,7 @@
 
 Layout:  logo · [preview] · **pill tabs** · stretch · gear · minimise /
 maximise / close.  v2.0 navigation: seven pills (Boost / Monitor /
-Network / Games / Health / Toolbox / Updates) plus Settings behind the
+Network / Games / Drivers / Toolbox / Updates) plus Settings behind the
 gear icon.  Mini Mode was removed in v1.3.0; the window keeps a
 comfortable 980x660 default size.
 """
@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QWidget
 
 from ui import icons, theme
 from ui.widgets.tabbar import TabBar, TabButton
+from utils import i18n
 
 
 class TitleBarButton(QWidget):
@@ -211,7 +212,7 @@ class TitleBar(QFrame):
 
         self.preview_pill: QLabel | None = None
         if preview:
-            pill = QLabel(" PREVIEW ")
+            pill = QLabel()
             pill.setObjectName("pillWarn")
             pill.setStyleSheet(
                 "background: rgba(226,169,59,26); color: #E2A93B; "
@@ -219,6 +220,7 @@ class TitleBar(QFrame):
                 "padding: 2px 8px; font-size: 8pt; font-weight: 700; "
                 "margin-left: 8px;"
             )
+            i18n.bind(pill, "PREVIEW")
             self.preview_pill = pill
             layout.addWidget(pill)
 

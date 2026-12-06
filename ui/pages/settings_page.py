@@ -1,4 +1,4 @@
-﻿"""Settings tab (v2.0) — opened from the titlebar gear icon.
+"""Settings tab (v2.0) — opened from the titlebar gear icon.
 
 Sections:
 - Language: six languages
@@ -332,13 +332,15 @@ class SettingsPage(QWidget):
         self.mode_label.setWordWrap(True)
         self.mode_label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         safety_card.body.addWidget(self.mode_label)
-        note = QLabel(
-            "Preview mode hard-locks every system mutation (profiles/tweaks, DNS/flush, power plan, "
-            "End Task, priority, cleanup, startup, power timer, start-with-Windows). "
-            "Telemetry, radar, and DNS benchmark are read-only and stay live."
-        )
+        note = QLabel()
         note.setObjectName("faint")
         note.setWordWrap(True)
+        i18n.bind(
+            note,
+            "Preview mode hard-locks every system mutation (profiles/"
+            "tweaks, DNS/flush, power plan, End Task, priority, cleanup, "
+            "startup, power timer, start-with-Windows). Telemetry, radar, "
+            "and DNS benchmark are read-only and stay live.")
         note.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         safety_card.body.addWidget(note)
         layout.addWidget(safety_card)
@@ -346,7 +348,7 @@ class SettingsPage(QWidget):
         # ---- About ----------------------------------------------------- #
         about = SectionCard("ABOUT")
         i18n.bind(about.title_label, "ABOUT")
-        version = str(cfg.get("app.version", "2.0.1"))
+        version = str(cfg.get("app.version", "2.0.2"))
         self.about_label = QLabel(
             f"CloudPulse v{version}\n"
             f"Config: {cfg.path}\n"
@@ -508,6 +510,7 @@ class SettingsPage(QWidget):
         worker = dialogs.JobWorker(lambda: startup.set_autostart(bool(checked)), self)
         worker.done.connect(lambda r: self._autostart_done(r, checked))
         worker.finished.connect(worker.deleteLater)
+        self._autostart_worker = worker
         worker.start()
 
     def _autostart_done(self, result: object, checked: bool) -> None:
@@ -516,6 +519,16 @@ class SettingsPage(QWidget):
             self.autostart_toggle.setChecked(startup.autostart_enabled(), animate=False)
             return
         self.autostart_toggle.setChecked(startup.autostart_enabled(), animate=False)
+
+    def shutdown(self) -> None:
+        """Wait for the autostart job before the window is torn down."""
+        worker = getattr(self, "_autostart_worker", None)
+        if worker is not None:
+            try:
+                worker.wait(3000)
+            except Exception:  # noqa: BLE001 - already deleted
+                pass
+            self._autostart_worker = None
 
     # ---- window & closing (v2.0) ------------------------------------- #
     def _close_to_tray_changed(self, checked: bool) -> None:

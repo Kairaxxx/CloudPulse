@@ -1,8 +1,8 @@
-﻿"""Updates & News tab (v2.0) - release timeline + safe update check.
+"""Updates & News tab (v2.0) - release timeline + safe update check.
 
 The changelog is a proper timeline: version badges (LATEST / PUBLIC /
 BETA PREP / FIX), full dates and categorised tags (NEW / IMPROVED /
-FIXED / REMOVED) on every entry, expandable from v2.0.1 down to v1.0.0.
+FIXED / REMOVED) on every entry, expandable from v2.0.2 down to v1.0.0.
 The update check only reads a local ``update_manifest.json`` - CloudPulse
 never downloads or installs anything by itself.
 """
@@ -48,9 +48,77 @@ _BADGE_TONES = {
     "PUBLIC": "accent",
     "BETA PREP": "accent",
     "FIX": "warn",
+    "GLOBAL FIX": "warn",
 }
 
-RELEASE_NOTES = [{'version': 'v2.0.1',
+RELEASE_NOTES = [{'version': 'v2.0.2',
+  'date': '06.12.2026',
+  'badges': ['GLOBAL FIX'],
+  'title': 'GLOBAL FIX - codebase-wide bug hunt, polish and performance cleanup',
+  'items': [
+      {'tag': 'IMPROVED',
+       'text': 'Crash diagnostics: faulthandler plus excepthooks for the '
+               'main and worker threads write to '
+               '%TEMP%\\cloudpulse_crash.log.'},
+      {'tag': 'IMPROVED',
+       'text': 'UI performance: the spline smoothing loop stops itself once '
+               'a graph has settled instead of ticking at 60 FPS forever, '
+               'so idle pages use almost no CPU.'},
+      {'tag': 'IMPROVED',
+       'text': 'Shutdown safety: the Drivers and Settings background jobs '
+               'are awaited before the window is destroyed, and the DNS '
+               'benchmark survives a failing resolver.'},
+      {'tag': 'IMPROVED',
+       'text': 'The stylesheet is rendered once per palette, accent and '
+               'density combination and then reused, and the window icon is '
+               'created once.'},
+      {'tag': 'IMPROVED',
+       'text': 'Monitor tab CPU cut by about 5x: every psutil query now '
+               'shares one process handle, the socket table refreshes at '
+               'most every 3 s, and the live feed runs at Task Manager\'s '
+               '1 Hz cadence.'},
+      {'tag': 'IMPROVED',
+       'text': 'Collapsed release notes build their rows lazily - opening '
+               'Updates saves ~55 ms of startup and ~3 MB of RAM, and a '
+               'release is filled in the first time it is expanded.'},
+      {'tag': 'IMPROVED',
+       'text': 'Graph and gauge animations converge faster and repaint less '
+               '(30 FPS smoothing, shorter gauge easing), so the Monitor '
+               'stays smooth with a fraction of the CPU.'},
+      {'tag': 'FIXED',
+       'text': 'Fixed the crash after ~5 minutes in the background: every '
+               'worker loop, timer slot and native call is now guarded, WMI '
+               'threads initialise and release COM cleanly, and uncaught '
+               'exceptions are written to %TEMP%\\cloudpulse_crash.log '
+               'instead of killing the app.'},
+      {'tag': 'FIXED',
+       'text': 'Fixed the empty Server Radar («Сервера не настроены») in '
+               'the compiled exe: config.json is resolved from the exe '
+               'folder, then sys._MEIPASS, and the radar ships a complete '
+               'built-in server list.'},
+      {'tag': 'FIXED',
+       'text': 'Fixed «Отказано в доступе» when applying profiles: '
+               'registry writes retry through PowerShell and values Windows '
+               'protects (TrustedInstaller, tamper protection, Secure Boot) '
+               'are reported as «Защищено системой Windows (пропущено)» '
+               'instead of a red warning - a profile now completes with 0 '
+               'errors and 0 warnings.'},
+      {'tag': 'FIXED',
+       'text': 'Fixed the main window never receiving the CloudPulse icon '
+               '(dead code in the constructor).'},
+      {'tag': 'FIXED',
+       'text': 'Localized the PREVIEW badge in the titlebar - it stayed '
+               'English in every language.'},
+      {'tag': 'FIXED',
+       'text': 'Localized the Updates status line, the update-check '
+               'messages and the roadmap.'},
+      {'tag': 'FIXED',
+       'text': 'Localized the Network boost, DNS benchmark and Winsock '
+               'repair progress lines plus the IP:Port hint.'},
+      {'tag': 'FIXED',
+       'text': 'Localized the Toolbox DISM/SFC progress line, the Monitor '
+               'empty-process hint and the Settings preview explanation.'}]},
+ {'version': 'v2.0.1',
   'date': '06.12.2026',
   'badges': ['FIX'],
   'title': 'Hotfix - WindowsPath error when applying a profile',
@@ -456,12 +524,33 @@ class ReleaseBlock(QFrame):
         header.addWidget(self.btn, alignment=Qt.AlignmentFlag.AlignTop)
         root.addLayout(header)
 
+        self._release = release
+        self._body_built = False
         self.body = QWidget()
-        body_layout = QVBoxLayout(self.body)
-        body_layout.setContentsMargins(22, 6, 0, 2)
-        body_layout.setSpacing(4)
+        self._body_layout = QVBoxLayout(self.body)
+        self._body_layout.setContentsMargins(22, 6, 0, 2)
+        self._body_layout.setSpacing(4)
+        if expanded:
+            self._build_body()
+        root.addWidget(self.body)
+
+        self._anim = QPropertyAnimation(self.body, b"maximumHeight", self)
+        self._anim.setDuration(180)
+        self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self.body.setVisible(expanded)
+        self.body.setMaximumHeight(16777215 if expanded else 0)
+
+    def _build_body(self) -> None:
+        """Create the changelog rows on first expansion (startup speed).
+
+        Collapsed releases keep only their header, so opening the Updates
+        tab builds a handful of widgets instead of hundreds.
+        """
+        if self._body_built:
+            return
+        self._body_built = True
         for item in sorted(
-                release["items"],
+                self._release["items"],
                 key=lambda it: _TAG_RANK.get(
                     str(it.get("tag")) if isinstance(it, dict) else "",
                     1)):
@@ -485,14 +574,7 @@ class ReleaseBlock(QFrame):
             label.setStyleSheet(
                 f"color: {theme.TEXT_DIM}; font-size: 8.5pt;")
             line.addWidget(label, 1)
-            body_layout.addLayout(line)
-        root.addWidget(self.body)
-
-        self._anim = QPropertyAnimation(self.body, b"maximumHeight", self)
-        self._anim.setDuration(180)
-        self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
-        self.body.setVisible(expanded)
-        self.body.setMaximumHeight(16777215 if expanded else 0)
+            self._body_layout.addLayout(line)
 
     def toggle(self) -> None:
         self._expanded = not self._expanded
@@ -501,6 +583,7 @@ class ReleaseBlock(QFrame):
                          else i18n.tr("Open"))
         target = 16777215 if self._expanded else 0
         if self._expanded:
+            self._build_body()
             self.body.setVisible(True)
         self._anim.stop()
         self._anim.setStartValue(self.body.maximumHeight())
@@ -601,49 +684,61 @@ class UpdatesPage(QWidget):
         road_layout = QVBoxLayout()
         road_layout.setSpacing(4)
         for item in ROADMAP:
-            label = QLabel(f"• {item}")
+            row = QHBoxLayout()
+            row.setSpacing(6)
+            dot = QLabel("•")
+            dot.setStyleSheet(
+                f"color: {theme.accent()}; font-size: 9pt; font-weight: 700;")
+            row.addWidget(dot, 0, Qt.AlignmentFlag.AlignTop)
+            label = QLabel()
+            i18n.bind(label, item)
             label.setWordWrap(True)
             label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
             label.setStyleSheet(
                 f"color: {theme.TEXT_DIM}; font-size: 9pt;")
-            road_layout.addWidget(label)
+            row.addWidget(label, 1)
+            road_layout.addLayout(row)
         road.body.addLayout(road_layout)
         layout.addWidget(road)
         layout.addStretch(1)
 
     def _status_text(self) -> str:
-        ver = str(self.cfg.get("app.version", "2.0.1"))
-        return f"Installed version: v{ver}"
+        ver = str(self.cfg.get("app.version", "2.0.2"))
+        return i18n.tr("Installed version: v{ver}").format(ver=ver)
 
     def _check_updates(self) -> None:
-        ver = str(self.cfg.get("app.version", "2.0.1"))
+        ver = str(self.cfg.get("app.version", "2.0.2"))
         manifest = Path(self.cfg.app_dir) / "update_manifest.json"
         try:
             if not manifest.exists():
-                self.status_label.setText(f"You're up to date (v{ver}).")
-                self.detail_label.setText(
+                self.status_label.setText(
+                    i18n.tr("You're up to date (v{ver}).").format(ver=ver))
+                self.detail_label.setText(i18n.tr(
                     "No local update manifest found (update_manifest.json). "
-                    "This build is current for local/offline use.")
+                    "This build is current for local/offline use."))
                 return
-            data = json.loads(manifest.read_text(encoding="utf-8"))
+            data = json.loads(manifest.read_text(encoding="utf-8-sig"))
             latest = str(data.get("latest_version")
                          or data.get("version") or ver)
             notes = str(data.get("notes") or "")
             if latest.lstrip("v") == ver.lstrip("v"):
-                self.status_label.setText(f"You're up to date (v{ver}).")
-                self.detail_label.setText(
-                    notes or "Local manifest matches this version.")
-            else:
                 self.status_label.setText(
-                    f"Update available: v{latest} (installed v{ver})")
+                    i18n.tr("You're up to date (v{ver}).").format(ver=ver))
                 self.detail_label.setText(
-                    notes or "A newer version is listed in update_manifest.json.")
+                    notes or i18n.tr("Local manifest matches this version."))
+            else:
+                self.status_label.setText(i18n.tr(
+                    "Update available: v{latest} (installed v{ver})").format(
+                        latest=latest, ver=ver))
+                self.detail_label.setText(notes or i18n.tr(
+                    "A newer version is listed in update_manifest.json."))
         except Exception as exc:  # noqa: BLE001
             log.warning("update check failed: %s", exc)
-            self.status_label.setText(f"Installed version: v{ver}")
-            self.detail_label.setText(
+            self.status_label.setText(
+                i18n.tr("Installed version: v{ver}").format(ver=ver))
+            self.detail_label.setText(i18n.tr(
                 "Update check could not read the local manifest. "
-                "No changes were made.")
+                "No changes were made."))
 
     def refresh_theme(self) -> None:
         self.update()

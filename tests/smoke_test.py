@@ -281,8 +281,17 @@ def main() -> int:
         fixed_max=100.0))
     check("SplineGraph throughput", lambda: SplineGraph(
         history=30, suffix=" Mbps", series=[("down", "Down"), ("up", "Up")]))
+
+    def spline_idles() -> None:
+        graph = SplineGraph(
+            history=30, suffix=" %", series=[("cpu", "CPU")], fixed_max=100.0)
+        graph.set_series("cpu", [20.0] * 30)
+        for _ in range(300):
+            graph._step()
+        assert not graph._timer.isActive(), "60 FPS loop must stop when idle"
+    check("spline graph stops its 60 FPS loop when settled", spline_idles)
     check("TitleBar with tabs", lambda: TitleBar(
-        "CloudPulse", "2.0.1", True,
+        "CloudPulse", "2.0.2", True,
         tabs=[("Boost", "dashboard"), ("Monitor", "telemetry")]))
 
     print("== theme system ==")
@@ -308,7 +317,7 @@ def main() -> int:
 
     def build_window() -> None:
         nonlocal window
-        window = MainWindow(cfg, preview=True, version="2.0.1")
+        window = MainWindow(cfg, preview=True, version="2.0.2")
     check("MainWindow build", build_window)
     if window is None:
         return 1
@@ -327,7 +336,7 @@ def main() -> int:
         assert window.titlebar.gear_btn is not None
         assert not hasattr(window.titlebar, "mini_btn")
         assert not hasattr(window, "set_mini")
-        assert str(cfg.get("app.version", "")) == "2.0.1"
+        assert str(cfg.get("app.version", "")) == "2.0.2"
         # v2.0: seven tabs, each with its own glyph
         from ui.main_window import SETTINGS_INDEX, TABS
         assert [kind for _label, kind in TABS] == [
@@ -718,23 +727,24 @@ def main() -> int:
     def updates_page() -> None:
         window.switch_page(6)
         txt = window.updates_page.status_label.text()
-        assert "2.0.1" in txt, txt
+        assert "2.0.2" in txt, txt
         blocks = window.updates_page.release_blocks
-        assert len(blocks) == 11, len(blocks)
-        versions = ["v2.0.1", "v2.0.0", "v1.5.2", "v1.5.1", "v1.5.0",
-                    "v1.4.0", "v1.3.0", "v1.2.1", "v1.2.0", "v1.1.2",
-                    "v1.0.0"]
+        assert len(blocks) == 12, len(blocks)
+        versions = ["v2.0.2", "v2.0.1", "v2.0.0", "v1.5.2", "v1.5.1",
+                    "v1.5.0", "v1.4.0", "v1.3.0", "v1.2.1", "v1.2.0",
+                    "v1.1.2", "v1.0.0"]
         from ui.pages.updates_page import RELEASE_NOTES
         assert [r["version"] for r in RELEASE_NOTES] == versions
         assert all(r["date"] for r in RELEASE_NOTES)
         # badges + categorised tags on every entry
-        assert RELEASE_NOTES[0]["badges"] == ["FIX"]
-        assert RELEASE_NOTES[1]["badges"] == ["LATEST"]
-        assert RELEASE_NOTES[3]["badges"] == ["FIX"]
-        assert RELEASE_NOTES[4]["badges"] == ["PUBLIC"]
+        assert RELEASE_NOTES[0]["badges"] == ["GLOBAL FIX"]
+        assert RELEASE_NOTES[1]["badges"] == ["FIX"]
+        assert RELEASE_NOTES[2]["badges"] == ["LATEST"]
+        assert RELEASE_NOTES[4]["badges"] == ["FIX"]
+        assert RELEASE_NOTES[5]["badges"] == ["PUBLIC"]
         assert RELEASE_NOTES[0]["date"] == "06.12.2026"
         assert RELEASE_NOTES[1]["date"] == "06.12.2026"
-        assert RELEASE_NOTES[7]["badges"] == ["FIX"]
+        assert RELEASE_NOTES[8]["badges"] == ["FIX"]
         for rel in RELEASE_NOTES:
             assert rel["title"]
             for item in rel["items"]:
@@ -742,13 +752,18 @@ def main() -> int:
                 assert item["tag"] in ("NEW", "IMPROVED", "FIXED",
                                        "REMOVED"), item
                 assert item["text"], item
-        # the v2.0.1 hotfix names the WindowsPath crash
+        # the v2.0.2 hotfix covers the crash, the radar and access denied
         joined = " ".join(i["text"] for i in RELEASE_NOTES[0]["items"])
+        for needle in ("5 minutes", "Server Radar", "Отказано в доступе",
+                       "Защищено системой Windows", "faulthandler"):
+            assert needle in joined, needle
+        # the v2.0.1 hotfix names the WindowsPath crash
+        joined = " ".join(i["text"] for i in RELEASE_NOTES[1]["items"])
         assert "WindowsPath" in joined, joined
         # the v2.0.0 entry is long-form: every v2 area is listed separately
-        assert len(RELEASE_NOTES[1]["items"]) >= 30, \
-            len(RELEASE_NOTES[1]["items"])
-        joined = " ".join(i["text"] for i in RELEASE_NOTES[1]["items"])
+        assert len(RELEASE_NOTES[2]["items"]) >= 30, \
+            len(RELEASE_NOTES[2]["items"])
+        joined = " ".join(i["text"] for i in RELEASE_NOTES[2]["items"])
         for needle in ("Drivers tab", "Coming Soon", "Korean", "DiagTrack",
                        "Solar Black & Gold", "Amber Graphite",
                        "Vibrant Pink", "Window & Closing",
@@ -759,14 +774,14 @@ def main() -> int:
                        "accent swatches"):
             assert needle in joined, needle
         # v1.5.2 covers the new theme, libraries, tools and fixes
-        joined = " ".join(i["text"] for i in RELEASE_NOTES[2]["items"])
+        joined = " ".join(i["text"] for i in RELEASE_NOTES[3]["items"])
         for needle in ("Crimson Obsidian", "MSI interrupts",
                        "Quiet Background", "Multi-Plane Overlay",
                        "Icon & Thumbnail", "PerfOS_Processor", "nvml.dll",
                        "mouse wheel", "scroll-to-top", "Sound and Display"):
             assert needle in joined, needle
         # the v1.5.0 public release still lists its highlights
-        joined = " ".join(i["text"] for i in RELEASE_NOTES[4]["items"])
+        joined = " ".join(i["text"] for i in RELEASE_NOTES[5]["items"])
         for needle in ("six languages", "sections of the selected profile",
                        "Network Optimizer", "RAM optimizer"):
             assert needle in joined, needle
@@ -792,12 +807,12 @@ def main() -> int:
         assert not blocks[1].body.isVisible()
         from ui.widgets.cards import Chip
         chip_texts = [c.text() for c in blocks[0].findChildren(Chip)]
-        assert i18n.tr("FIX") in chip_texts, chip_texts
-        chip_texts = [c.text() for c in blocks[1].findChildren(Chip)]
+        assert i18n.tr("GLOBAL FIX") in chip_texts, chip_texts
+        chip_texts = [c.text() for c in blocks[2].findChildren(Chip)]
         assert i18n.tr("LATEST") in chip_texts, chip_texts
         window.updates_page._check_updates()
         window.switch_page(0)
-    check("updates: v2.0.1 hotfix latest + sorted tags + 7-language history",
+    check("updates: v2.0.2 hotfix latest + sorted tags + 7-language history",
           updates_page)
 
     def live_dry_run() -> None:
@@ -1085,6 +1100,70 @@ def main() -> int:
     check("path handling: real Path objects + no Path + str in core",
           path_types)
 
+    def radar_fallback() -> None:
+        """The radar never empties - even with no config.json at all."""
+        import tempfile
+        from pathlib import Path
+
+        from core import config as config_mod
+        from core import radar
+
+        with tempfile.TemporaryDirectory() as tmp:
+            empty = config_mod.ConfigStore(Path(tmp))
+            assert empty.get("radar.servers") is None
+            servers = radar.servers_from_config(empty)
+            assert len(servers) >= 30, len(servers)
+            assert {s.region for s in servers} == set(radar.REGIONS)
+        assert len(radar.servers_from_config(cfg)) >= 30
+    check("radar: complete built-in server fallback", radar_fallback)
+
+    def registry_protected() -> None:
+        """Denied registry values become protected skips, not errors."""
+        from core import profiles
+        from core.tweaks import TweakResult, regcommon
+
+        # softening: access denied -> informational skip
+        soft = profiles._soften_protected([
+            TweakResult(key="k", label="L", ok=False,
+                        message="[WinError 5] Access is denied"),
+            TweakResult(key="k2", label="L2", ok=False,
+                        message="real failure"),
+        ])
+        assert soft[0].ok and soft[0].skipped
+        assert soft[0].message == "Защищено системой Windows (пропущено)"
+        assert not soft[1].ok
+
+        # direct write denied: PowerShell fallback decides protected vs ok
+        snap = regcommon.RegSnapshot()
+        orig_create = regcommon.winreg.CreateKeyEx
+        orig_ps = regcommon._set_via_powershell
+        try:
+            def deny(*args, **kwargs):
+                raise PermissionError(5, "Access is denied")
+
+            regcommon.winreg.CreateKeyEx = deny
+            regcommon._set_via_powershell = lambda *a, **k: False
+            assert snap.set_dword("HKCU", r"Software\CloudPulseSmoke",
+                                  "TestValue", 1) is False
+            assert snap.protected, snap.protected
+            regcommon._set_via_powershell = lambda *a, **k: True
+            assert snap.set_dword("HKCU", r"Software\CloudPulseSmoke",
+                                  "TestValue2", 2) is True
+        finally:
+            regcommon.winreg.CreateKeyEx = orig_create
+            regcommon._set_via_powershell = orig_ps
+    check("registry: access denied -> PowerShell retry -> protected skip",
+          registry_protected)
+
+    def crash_safety_nets() -> None:
+        import main
+        from ui.safe import guarded
+
+        assert callable(main._install_crash_handlers)
+        assert callable(guarded)
+    check("crash safety nets (excepthooks + guarded UI slots)",
+          crash_safety_nets)
+
     def settings_page() -> None:
         page = window.settings_page
         assert set(page._language_buttons) == {"ru", "en", "de", "fr",
@@ -1253,6 +1332,7 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
 
 
 

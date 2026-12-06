@@ -84,41 +84,63 @@ def apply_visual_fx(state: dict) -> list[TweakResult]:
     return results
 
 
-def _set_service_start(name: str, start_value: int, state: dict, snap: RegSnapshot) -> tuple[bool, str]:
-    # record original Start
+def _set_service_start(name: str, start_value: int, state: dict, snap: RegSnapshot) -> tuple[bool | None, str]:
+    """Set a service Start value.
+
+    Returns ``(True, name)`` when written, ``(None, name)`` when Windows
+    protects the service key and ``(False, error)`` on a real failure.
+    """
     path = rf"SYSTEM\CurrentControlSet\Services\{name}"
     try:
-        snap.record("HKLM", path, "Start")
-        # also record service running state marker
-        import winreg
-        with winreg.CreateKeyEx(winreg.HKEY_LOCAL_MACHINE, path, 0,
-                                winreg.KEY_SET_VALUE | winreg.KEY_WOW64_64KEY) as k:
-            winreg.SetValueEx(k, "Start", 0, winreg.REG_DWORD, int(start_value))
-        # stop service best-effort
-        run_hidden(["sc", "stop", name], timeout=15)
-        return True, name
+        written = snap.set_dword("HKLM", path, "Start", int(start_value))
     except OSError as exc:
         return False, f"{name}: {exc}"
+    if not written:
+        return None, name
+    try:
+        # stop service best-effort (access denied here is not a failure)
+        run_hidden(["sc", "stop", name], timeout=15)
+    except Exception:  # noqa: BLE001
+        log.debug("sc stop %s failed", name, exc_info=True)
+    return True, name
 
 
 def apply_services_disable(state: dict) -> list[TweakResult]:
     """Disable DiagTrack and dmwappushservice (telemetry/diagnostics)."""
+    from core.tweaks import PROTECTED_MSG
+
     safety.require_live("Disable telemetry services")
+    label = "Disable telemetry services"
     if not is_admin():
-        return [TweakResult(key="svc_telemetry", label="Disable telemetry services",
+        return [TweakResult(key="svc_telemetry", label=label,
                             ok=False, needs_admin=True,
                             message="Requires administrator.")]
     snap = RegSnapshot.from_list(state.get("registry"))
-    ok_names, errs = [], []
+    ok_names, errs, protected = [], [], []
     for svc in ("DiagTrack", "dmwappushservice"):
         ok, msg = _set_service_start(svc, 4, state, snap)  # 4 = Disabled
-        (ok_names if ok else errs).append(msg)
+        if ok is True:
+            ok_names.append(msg)
+        elif ok is None:
+            protected.append(msg)
+        else:
+            errs.append(msg)
     state["registry"] = snap.to_list()
+    results: list[TweakResult] = []
     if ok_names:
-        return [TweakResult(key="svc_telemetry", label="Disable telemetry services", ok=True,
-                            message=f"Disabled: {', '.join(ok_names)} (Start=4). Reboot recommended.")]
-    return [TweakResult(key="svc_telemetry", label="Disable telemetry services", ok=False,
-                        message="; ".join(errs) or "No services changed.")]
+        results.append(TweakResult(
+            key="svc_telemetry", label=label, ok=True,
+            message=f"Disabled: {', '.join(ok_names)} (Start=4). "
+                    "Reboot recommended."))
+    if protected:
+        results.append(TweakResult(
+            key="svc_telemetry", label=label, ok=True, skipped=True,
+            message=PROTECTED_MSG))
+    if not results:
+        results.append(TweakResult(
+            key="svc_telemetry", label=label, ok=False,
+            message="; ".join(errs) or "No services changed."))
+    return results
 
 
 def apply_search_indexer(state: dict) -> list[TweakResult]:
@@ -343,12 +365,8 @@ def apply_io_priority(state: dict) -> list[TweakResult]:
 
 def _set_reg_string(snap: RegSnapshot, hive: str, path: str, name: str,
                     value: str) -> None:
-    import winreg
-    snap.record(hive, path, name)
-    hive_const = winreg.HKEY_LOCAL_MACHINE if hive == "HKLM" else winreg.HKEY_CURRENT_USER
-    with winreg.CreateKeyEx(hive_const, path, 0,
-                            winreg.KEY_SET_VALUE | winreg.KEY_WOW64_64KEY) as k:
-        winreg.SetValueEx(k, name, 0, winreg.REG_SZ, value)
+    """Record then write a REG_SZ (PowerShell fallback if protected)."""
+    snap.set_string(hive, path, name, value)
 
 
 def apply_bloat_tips(state: dict) -> list[TweakResult]:
@@ -536,6 +554,17 @@ def apply_dynamic_tick(state: dict) -> list[TweakResult]:
     cp = run_hidden(["bcdedit", "/set", "disabledynamictick", "yes"],
                     timeout=15)
     ok = getattr(cp, "returncode", 1) == 0
+    if not ok:
+        from core.tweaks import PROTECTED_MSG
+
+        raw = " ".join(
+            _console_text(getattr(cp, attr, b"") or b"")
+            for attr in ("stdout", "stderr")).lower()
+        if any(marker in raw for marker in (
+                "access is denied", "отказано в доступе", "secure boot",
+                "protected", "winerror 5")):
+            return [TweakResult(key="dyn_tick", label=label, ok=True,
+                                skipped=True, message=PROTECTED_MSG)]
     return [TweakResult(key="dyn_tick", label=label, ok=ok,
                         message=("Dynamic tick disabled - reboot to apply."
                                  if ok else

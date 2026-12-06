@@ -94,7 +94,7 @@ class MainWindow(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         from ui.icons import app_icon
 
-        pass
+        self.setWindowIcon(app_icon())
         self.setMinimumSize(820, 560)
         self.resize(*NORMAL_SIZE)
 
@@ -277,9 +277,12 @@ class MainWindow(QWidget):
 
     def _trim_memory(self) -> None:
         """Collect garbage and hand unused pages back to Windows."""
-        from utils.memtrim import trim_process_memory
+        try:
+            from utils.memtrim import trim_process_memory
 
-        trim_process_memory()
+            trim_process_memory()
+        except Exception:  # noqa: BLE001 - never abort on a trim hiccup
+            log.debug("memory trim failed", exc_info=True)
 
     # ------------------------------------------------------------------ #
     # navigation
@@ -309,18 +312,21 @@ class MainWindow(QWidget):
 
     def _reset_page_scroll(self, index: int | None = None) -> None:
         """Always show a page from the very top (never mid-scroll)."""
-        if index is None:
-            index = self.stack.currentIndex()
-        page = self.stack.widget(index)
-        if page is None:
-            return
-        from PyQt6.QtWidgets import QScrollArea
+        try:
+            if index is None:
+                index = self.stack.currentIndex()
+            page = self.stack.widget(index)
+            if page is None:
+                return
+            from PyQt6.QtWidgets import QScrollArea
 
-        scroll = getattr(page, "_scroll", None)
-        if scroll is None:
-            scroll = page.findChild(QScrollArea)
-        if scroll is not None:
-            scroll.verticalScrollBar().setValue(0)
+            scroll = getattr(page, "_scroll", None)
+            if scroll is None:
+                scroll = page.findChild(QScrollArea)
+            if scroll is not None:
+                scroll.verticalScrollBar().setValue(0)
+        except Exception:  # noqa: BLE001 - a scroll reset must never abort
+            log.debug("scroll reset failed", exc_info=True)
 
     def open_settings(self) -> None:
         """Toggle/open the Settings page from the gear icon."""

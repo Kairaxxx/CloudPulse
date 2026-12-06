@@ -43,6 +43,7 @@ from ui.widgets.cards import Chip, SectionCard, ValueBar
 from ui.widgets.flow import FlowLayout
 from ui.widgets.info import InfoButton
 from ui.widgets.wraplabel import WrapLabel
+from ui.safe import guarded
 from utils import i18n
 from utils.elevation import AdminBanner, needs_banner
 from utils.win_utils import is_admin, run_hidden
@@ -642,6 +643,7 @@ class ToolboxPage(QWidget):
     # ------------------------------------------------------------------ #
     # RAM optimizer
     # ------------------------------------------------------------------ #
+    @guarded
     def _update_ram(self) -> None:
         try:
             import psutil
@@ -772,9 +774,9 @@ class ToolboxPage(QWidget):
         self.repair_status.setText(("✓ " if ok else "✗ ") + message)
 
     def _health_check(self) -> None:
-        self.health_output.setText(
+        self.health_output.setText(i18n.tr(
             "Running DISM CheckHealth + SFC verify (read-only, can take a "
-            "few minutes)…")
+            "few minutes)…"))
         self.btn_health.setEnabled(False)
         worker = dialogs.JobWorker(repair.health_check, self)
         worker.done.connect(self._on_health_done)

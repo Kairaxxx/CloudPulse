@@ -32,6 +32,7 @@ from PyQt6.QtGui import (
 from PyQt6.QtWidgets import QSizePolicy, QWidget
 
 from ui import theme
+from ui.safe import guarded
 
 
 class SplineGraph(QWidget):
@@ -69,7 +70,7 @@ class SplineGraph(QWidget):
         self._seen_data = False
 
         self._timer = QTimer(self)
-        self._timer.setInterval(16)  # 60 FPS smoothing
+        self._timer.setInterval(33)  # 30 FPS smoothing is plenty
         self._timer.timeout.connect(self._step)
         self._timer.start()
 
@@ -104,6 +105,9 @@ class SplineGraph(QWidget):
         if any(v is not None for v in window):
             self._seen_data = True
         self._recompute_scale()
+        # wake the smoothing loop again (it stops itself once settled)
+        if self.isVisible() and not self._timer.isActive():
+            self._timer.start()
 
     def set_all(self, data: dict[str, list[float | None]]) -> None:
         for key, values in data.items():
@@ -133,6 +137,7 @@ class SplineGraph(QWidget):
             30.0, math.ceil(max(peak * 1.3, 30.0) / 10) * 10)
 
     # ------------------------------------------------------------------ #
+    @guarded
     def _step(self) -> None:
         changed = False
 
@@ -154,8 +159,11 @@ class SplineGraph(QWidget):
                     changed = True
                     continue
                 delta = target - current
-                if abs(delta) > 0.05:
-                    display[i] = current + delta * 0.22
+                if abs(delta) > 0.5:
+                    display[i] = current + delta * 0.5
+                    changed = True
+                elif current != target:
+                    display[i] = target
                     changed = True
 
         if abs(self._scale - self._scale_target) > 0.5:
@@ -164,6 +172,9 @@ class SplineGraph(QWidget):
 
         if changed:
             self.update()
+        elif self._timer.isActive():
+            # nothing left to smooth: stop the 60 FPS loop until new data
+            self._timer.stop()
 
     # ------------------------------------------------------------------ #
     def paintEvent(self, event) -> None:  # noqa: ARG002

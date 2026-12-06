@@ -89,7 +89,7 @@ class ArcGauge(QWidget):
         self._target = 0.0
         self._has_value = False
         self._anim = QPropertyAnimation(self, b"gaugeValue", self)
-        self._anim.setDuration(420)
+        self._anim.setDuration(200)
         self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setMinimumSize(150, 166)
@@ -111,6 +111,10 @@ class ArcGauge(QWidget):
             float(value) if arc is None else float(arc))
         self._target = max(0.0, min(100.0, target))
         self._anim.stop()
+        if abs(self._target - self._value) < 0.2:
+            # negligible change: paint once instead of animating 12 frames
+            self.setGaugeValue(self._target)
+            return
         self._anim.setStartValue(self._value)
         self._anim.setEndValue(self._target)
         self._anim.start()
@@ -594,11 +598,13 @@ class MonitorPage(QWidget):
         self.proc_list_layout.setSpacing(6)
         inspector.body.addWidget(self.proc_list_host)
 
-        self.proc_empty = QLabel(
-            "No significant activity yet - rows appear as processes use CPU/RAM/disk/network.")
+        self.proc_empty = QLabel()
         self.proc_empty.setObjectName("faint")
         self.proc_empty.setWordWrap(True)
         self.proc_empty.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+        i18n.bind(self.proc_empty,
+                  "No significant activity yet - rows appear as processes "
+                  "use CPU/RAM/disk/network.")
         inspector.body.addWidget(self.proc_empty)
 
         actions = QHBoxLayout()

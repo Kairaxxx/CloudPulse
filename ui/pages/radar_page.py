@@ -34,6 +34,7 @@ from ui.widgets.flow import FlowLayout
 from ui.widgets.info import InfoButton
 from ui.widgets.spline_graph import SplineGraph
 from ui.widgets.toggle import AnimatedToggle
+from ui.safe import guarded
 from utils import i18n
 from utils.elevation import AdminBanner, needs_banner
 from utils.netutils import (
@@ -541,7 +542,7 @@ class RadarPage(QWidget):
         radar.body.addWidget(self.server_host)
         self.server_rows: dict[str, ServerRow] = {}
         self._server_widgets: dict[str, tuple[QWidget, str]] = {}
-        servers = self.cfg.get("radar.servers") or []
+        servers = self._server_specs()
         for spec in servers:
             if not isinstance(spec, dict):
                 continue
@@ -677,11 +678,13 @@ class RadarPage(QWidget):
         custom.body.addLayout(preset_row)
         self._reload_presets()
 
-        self.custom_result = QLabel(
-            "Enter a host/IP and optional port for a quick TCP/ICMP latency check.")
+        self.custom_result = QLabel()
         self.custom_result.setObjectName("faint")
         self.custom_result.setWordWrap(True)
         self.custom_result.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+        i18n.bind(self.custom_result,
+                  "Enter a host/IP and optional port for a quick TCP/ICMP "
+                  "latency check.")
         custom.body.addWidget(self.custom_result)
         layout.addWidget(custom)
 
@@ -730,10 +733,10 @@ class RadarPage(QWidget):
         if self._boost_worker is not None:
             return
         self.btn_gaming_boost.setEnabled(False)
-        self.btn_gaming_boost.setText("  Applying…  ")
-        self.boost_status.setText(
+        self.btn_gaming_boost.setText("  " + i18n.tr("Applying…") + "  ")
+        self.boost_status.setText(i18n.tr(
             "Accelerating: TCP anti-jitter, throttling off, NIC power "
-            "saving off, DSCP 46 QoS, fast recovery, wide port pool…")
+            "saving off, DSCP 46 QoS, fast recovery, wide port pool…"))
         worker = dialogs.JobWorker(
             lambda: profiles.apply_gaming_boost(self.cfg), self)
         worker.done.connect(self._on_boost_done)
@@ -842,6 +845,16 @@ class RadarPage(QWidget):
             dialogs.show_report(self, result, "Apply Selected")
 
     # ---- stress target picker ------------------------------------------ #
+    def _server_specs(self) -> list[dict]:
+        """Configured servers, or the complete built-in list.
+
+        ``config.json`` may be missing when the compiled exe runs from
+        another folder - the radar must still show every region.
+        """
+        from core.radar import DEFAULT_SERVERS
+
+        return self.cfg.get("radar.servers") or DEFAULT_SERVERS
+
     def _reload_stress_targets(self) -> None:
         """Fill the stress-test target combo: regions, servers, custom."""
         combo = getattr(self, "stress_combo", None)
@@ -851,7 +864,7 @@ class RadarPage(QWidget):
         combo.blockSignals(True)
         combo.clear()
         combo.addItem(f"Current target ({current})", current)
-        for spec in (self.cfg.get("radar.servers") or []):
+        for spec in self._server_specs():
             if not isinstance(spec, dict):
                 continue
             host = str(spec.get("host") or "")
@@ -985,6 +998,7 @@ class RadarPage(QWidget):
         self._stress_worker = worker
         worker.start()
 
+    @guarded
     def _update_stress(self) -> None:
         state = self._stress_state
         done, total = int(state.get("done", 0)), int(state.get("total", 20))
@@ -1019,7 +1033,7 @@ class RadarPage(QWidget):
     def _ping_servers(self, find_best: bool) -> None:
         if getattr(self, "_radar_busy", False):
             return
-        servers = [s for s in (self.cfg.get("radar.servers") or [])
+        servers = [s for s in self._server_specs()
                    if isinstance(s, dict)]
         if not servers:
             self.radar_status.setText(i18n.tr("No servers configured."))
@@ -1080,7 +1094,7 @@ class RadarPage(QWidget):
             i18n.tr("No server replied (timeouts)."))
             return
         if find_best and best is not None:
-            spec = next((s for s in (self.cfg.get("radar.servers") or [])
+            spec = next((s for s in self._server_specs()
                          if isinstance(s, dict)
                          and str(s.get("id")) == str(best.get("id"))), {})
             self.radar_status.setText(
@@ -1100,8 +1114,8 @@ class RadarPage(QWidget):
         self.btn_dns_run.setText(i18n.tr("Benchmarking..."))
         for row in self.dns_rows.values():
             row.reset()
-        self.dns_status.setText(
-            "Running DNS benchmark (UDP queries, read-only)...")
+        self.dns_status.setText(i18n.tr(
+            "Running DNS benchmark (UDP queries, read-only)..."))
         worker = dnsbench.DnsBenchWorker(self)
         worker.row_ready.connect(self._on_dns_row)
         worker.finished_bench.connect(self._on_dns_done)
@@ -1177,8 +1191,8 @@ class RadarPage(QWidget):
             dialogs.preview_info(
                 self, "Flush DNS & ARP + Reset Winsock")
             return
-        self.repair_status.setText(
-            "Flushing DNS + ARP and resetting Winsock…")
+        self.repair_status.setText(i18n.tr(
+            "Flushing DNS + ARP and resetting Winsock…"))
         worker = dialogs.JobWorker(dnsbench.flush_full, self)
         worker.done.connect(self._on_repair_done)
         worker.finished.connect(worker.deleteLater)
@@ -1300,3 +1314,4 @@ class RadarPage(QWidget):
             except Exception:  # noqa: BLE001
                 pass
         self.dns_worker = None
+

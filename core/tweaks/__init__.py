@@ -16,6 +16,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+# Shown when Windows itself protects a value (TrustedInstaller, tamper
+# protection, Secure Boot): an informational skip, never a red error.
+PROTECTED_MSG = "Защищено системой Windows (пропущено)"
+
 
 @dataclass
 class TweakResult:

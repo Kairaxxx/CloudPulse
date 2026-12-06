@@ -331,6 +331,16 @@ class DriversPage(QWidget):
         self.status.setText(
             i18n.tr("Opened the official driver page in your browser."))
 
+    def shutdown(self) -> None:
+        """Wait for an in-flight detection job before the window dies."""
+        worker = getattr(self, "_fill_worker", None)
+        if worker is not None:
+            try:
+                worker.wait(3000)
+            except Exception:  # noqa: BLE001 - already deleted
+                pass
+            self._fill_worker = None
+
     def _apply_preset(self, category: str, model: str) -> None:
         """One click on a preset chip: category + model + official page."""
         self._set_category(category)

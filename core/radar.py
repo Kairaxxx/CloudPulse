@@ -34,6 +34,45 @@ log = logging.getLogger(__name__)
 
 REGIONS = ("russia_cis", "europe", "asia", "americas")
 
+# Complete built-in server list. It is the fallback whenever config.json is
+# missing, unreadable or was not bundled - the radar then still shows every
+# region inside the compiled exe instead of "no servers configured".
+DEFAULT_SERVERS: list[dict] = [
+    {"id": "moscow", "name": "Москва / Moscow", "region": "russia_cis", "host": "www.yandex.ru", "port": 443},
+    {"id": "spb", "name": "Санкт-Петербург / St. Petersburg", "region": "russia_cis", "host": "www.vk.com", "port": 443},
+    {"id": "ekb", "name": "Екатеринбург / Yekaterinburg", "region": "russia_cis", "host": "www.e1.ru", "port": 443},
+    {"id": "nsk", "name": "Новосибирск / Novosibirsk", "region": "russia_cis", "host": "www.ngs.ru", "port": 443},
+    {"id": "vvo", "name": "Владивосток / Vladivostok", "region": "russia_cis", "host": "www.vl.ru", "port": 443},
+    {"id": "rov", "name": "Ростов-на-Дону / Rostov-on-Don", "region": "russia_cis", "host": "www.rostov.ru", "port": 443},
+    {"id": "krd", "name": "Краснодар / Krasnodar", "region": "russia_cis", "host": "www.kuban.ru", "port": 443},
+    {"id": "kzn", "name": "Казань / Kazan", "region": "russia_cis", "host": "www.tatar.ru", "port": 443},
+    {"id": "ala", "name": "Алматы / Almaty", "region": "russia_cis", "host": "www.ps.kz", "port": 443},
+    {"id": "nng", "name": "Нижний Новгород / Nizhny Novgorod", "region": "russia_cis", "host": "www.nn.ru", "port": 443},
+    {"id": "min", "name": "Минск / Minsk", "region": "russia_cis", "host": "www.onliner.by", "port": 443},
+    {"id": "fra", "name": "Франкфурт / Frankfurt", "region": "europe", "host": "www.hetzner.com", "port": 443},
+    {"id": "sto", "name": "Стокгольм / Stockholm", "region": "europe", "host": "www.netnod.se", "port": 443},
+    {"id": "waw", "name": "Варшава / Warsaw", "region": "europe", "host": "www.onet.pl", "port": 443},
+    {"id": "ams", "name": "Амстердам / Amsterdam", "region": "europe", "host": "www.transip.nl", "port": 443},
+    {"id": "hel", "name": "Хельсинки / Helsinki", "region": "europe", "host": "www.hetzner.fi", "port": 443},
+    {"id": "lon", "name": "Лондон / London", "region": "europe", "host": "www.bbc.co.uk", "port": 443},
+    {"id": "par", "name": "Париж / Paris", "region": "europe", "host": "www.ovh.com", "port": 443},
+    {"id": "mad", "name": "Мадрид / Madrid", "region": "europe", "host": "www.telefonica.es", "port": 443},
+    {"id": "vie", "name": "Вена / Vienna", "region": "europe", "host": "www.a1.net", "port": 443},
+    {"id": "ist", "name": "Стамбул / Istanbul", "region": "europe", "host": "www.ttnet.com.tr", "port": 443},
+    {"id": "tyo", "name": "Токио / Tokyo", "region": "asia", "host": "www.nic.ad.jp", "port": 443},
+    {"id": "sel", "name": "Сеул / Seoul", "region": "asia", "host": "www.naver.com", "port": 443},
+    {"id": "sgp", "name": "Сингапур / Singapore", "region": "asia", "host": "sgp-ping.vultr.com", "port": 443},
+    {"id": "hkg", "name": "Гонконг / Hong Kong", "region": "asia", "host": "hkg-ping.vultr.com", "port": 443},
+    {"id": "tpe", "name": "Тайбэй / Taipei", "region": "asia", "host": "tpe-ping.vultr.com", "port": 443},
+    {"id": "dxb", "name": "Дубай / Dubai", "region": "asia", "host": "dxb-ping.vultr.com", "port": 443},
+    {"id": "syd", "name": "Сидней / Sydney", "region": "asia", "host": "syd-ping.vultr.com", "port": 443},
+    {"id": "nyc", "name": "Нью-Йорк / New York", "region": "americas", "host": "nyc-ping.vultr.com", "port": 443},
+    {"id": "ash", "name": "Ашберн / Ashburn", "region": "americas", "host": "ash-ping.vultr.com", "port": 443},
+    {"id": "dal", "name": "Даллас / Dallas", "region": "americas", "host": "dal-ping.vultr.com", "port": 443},
+    {"id": "lax", "name": "Лос-Анджелес / Los Angeles", "region": "americas", "host": "lax-ping.vultr.com", "port": 443},
+    {"id": "chi", "name": "Чикаго / Chicago", "region": "americas", "host": "chi-ping.vultr.com", "port": 443},
+]
+
 
 @dataclass
 class RadarServer:
@@ -54,10 +93,18 @@ class RadarServer:
 
 
 def servers_from_config(cfg: config.ConfigStore | None = None) -> list[RadarServer]:
-    """Built-in regional rows followed by the user's custom rows."""
+    """Built-in regional rows followed by the user's custom rows.
+
+    Falls back to the complete baked-in :data:`DEFAULT_SERVERS` list when
+    ``config.json`` is missing or has no server list (compiled exe run
+    from another folder), so the radar is never empty.
+    """
     cfg = cfg or config.store
     out: list[RadarServer] = []
-    for item in cfg.get("radar.servers") or []:
+    items = cfg.get("radar.servers") or DEFAULT_SERVERS
+    for item in items:
+        if not isinstance(item, dict):
+            continue
         region = str(item.get("region") or "")
         if region not in REGIONS:
             region = "europe"
@@ -103,7 +150,11 @@ class RadarWorker(QThread):
     def run(self) -> None:
         log.info("radar started for %d server(s)", len(self.servers))
         while not self._stop:
-            results = self._run_cycle()
+            try:
+                results = self._run_cycle()
+            except Exception:  # noqa: BLE001 - one bad cycle must not stop
+                log.exception("radar cycle failed")
+                results = []
             for server_id, stats in results:
                 if self._stop:
                     break

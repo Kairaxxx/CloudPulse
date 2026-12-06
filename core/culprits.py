@@ -39,6 +39,8 @@ class CulpritSampler:
         self._ts: float | None = None
         self._net_prev = psutil.net_io_counters()
         self._net_prev_ts = time.time()
+        self._net_counts: dict[int, int] = {}
+        self._net_counts_ts = 0.0
 
     # ------------------------------------------------------------------ #
     def sample(self) -> dict:
@@ -61,35 +63,38 @@ class CulpritSampler:
 
     # ------------------------------------------------------------------ #
     def _proc_scan(self, dt: float) -> dict[int, dict]:
-        """One pass: CPU % + RAM MB (+ disk deltas) for every process."""
+        """One pass: CPU % + RAM MB (+ disk deltas) for every process.
+
+        ``process_iter(attrs=...)`` fetches everything inside a single
+        ``oneshot()`` per process - one handle open instead of three.
+        """
         out: dict[int, dict] = {}
         disk_now: dict[int, tuple[float, str]] = {}
 
-        for proc in psutil.process_iter(["pid", "name"]):
-            pid = proc.pid
-            name = proc.info.get("name") or f"pid {pid}"
+        for proc in psutil.process_iter(
+                ["pid", "name", "cpu_percent", "memory_info", "io_counters"]):
+            info = proc.info
+            pid = int(info.get("pid") or 0)
+            name = info.get("name") or f"pid {pid}"
             if _is_idle_noise(name, pid):
                 continue
-            entry: dict = {"pid": pid, "name": name,
-                           "cpu_pct": 0.0, "ram_mb": 0.0, "disk_kbs": 0.0}
-            try:
-                entry["cpu_pct"] = float(proc.cpu_percent(interval=None))
-            except Exception:  # noqa: BLE001 - exited / access denied
-                entry["cpu_pct"] = 0.0
-            try:
-                entry["ram_mb"] = round(proc.memory_info().rss / (1024 * 1024), 1)
-            except Exception:  # noqa: BLE001
-                pass
-            try:
-                io = proc.io_counters()
-                disk_now[pid] = (io.read_bytes + io.write_bytes, name)
+            mem = info.get("memory_info")
+            entry: dict = {
+                "pid": pid,
+                "name": name,
+                "cpu_pct": float(info.get("cpu_percent") or 0.0),
+                "ram_mb": round(mem.rss / (1024 * 1024), 1) if mem else 0.0,
+                "disk_kbs": 0.0,
+            }
+            io = info.get("io_counters")
+            if io is not None:
+                total = io.read_bytes + io.write_bytes
+                disk_now[pid] = (total, name)
                 prev = self._disk_prev.get(pid)
-                if prev is not None:
-                    rate = (disk_now[pid][0] - prev[0]) / dt
+                if prev is not None and dt > 0:
+                    rate = (total - prev[0]) / dt
                     if rate > 512:  # ignore sub-0.5 KB/s noise
                         entry["disk_kbs"] = round(rate / 1024.0, 1)
-            except Exception:  # noqa: BLE001
-                pass
             out[pid] = entry
 
         self._disk_prev = disk_now
@@ -118,15 +123,22 @@ class CulpritSampler:
         except Exception:  # noqa: BLE001
             pass
 
-        # per-process: active established sockets
+        # per-process: active established sockets. Enumerating the whole
+        # TCP table is expensive, so it is refreshed at most every 3 s and
+        # the last counts are reused in between.
         counts: dict[int, int] = {}
-        try:
-            for conn in psutil.net_connections(kind="inet"):
-                if conn.pid and conn.status == "ESTABLISHED":
-                    counts[conn.pid] = counts.get(conn.pid, 0) + 1
-        except Exception:  # noqa: BLE001 - rare access issues
-            log.debug("net_connections failed", exc_info=True)
-            return [], round(up_kbs, 1), round(down_kbs, 1)
+        if now - self._net_counts_ts >= 3.0:
+            try:
+                for conn in psutil.net_connections(kind="inet"):
+                    if conn.pid and conn.status == "ESTABLISHED":
+                        counts[conn.pid] = counts.get(conn.pid, 0) + 1
+                self._net_counts = counts
+                self._net_counts_ts = now
+            except Exception:  # noqa: BLE001 - rare access issues
+                log.debug("net_connections failed", exc_info=True)
+                counts = dict(self._net_counts)
+        else:
+            counts = dict(self._net_counts)
 
         rows: list[dict] = []
         for pid, count in counts.items():

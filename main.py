@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """CloudPulse — cloud-like dark desktop utility for Windows.
 
 Usage
@@ -70,6 +70,56 @@ def _apply_preview_flag(preview: bool) -> None:
         safety.set_preview(True)
 
 
+# kept open for the whole run: faulthandler writes into it on a hard crash
+_CRASH_STREAM = None
+
+
+def _install_crash_handlers() -> Path:
+    """Log every uncaught exception (and native crash) to a temp file.
+
+    ``sys.excepthook`` covers the main thread, ``threading.excepthook``
+    covers worker threads and ``faulthandler`` dumps the Python stacks on
+    a hard native fault - so a frozen .exe never dies silently.
+    """
+    global _CRASH_STREAM
+    import faulthandler
+    import tempfile
+    import threading
+    import traceback
+
+    log_path = Path(tempfile.gettempdir()) / "cloudpulse_crash.log"
+    try:
+        _CRASH_STREAM = open(log_path, "a", encoding="utf-8", errors="replace")
+        faulthandler.enable(file=_CRASH_STREAM, all_threads=True)
+    except Exception:  # noqa: BLE001 - diagnostics must never block startup
+        _CRASH_STREAM = None
+
+    def _write(text: str) -> None:
+        try:
+            if _CRASH_STREAM is not None:
+                _CRASH_STREAM.write(text)
+                _CRASH_STREAM.flush()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            log.error(text.rstrip())
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _excepthook(exc_type, exc, tb) -> None:
+        _write("".join(traceback.format_exception(exc_type, exc, tb)))
+
+    def _thread_hook(args) -> None:
+        name = getattr(args.thread, "name", "?") if args.thread else "?"
+        _write(f"--- thread {name} ---\n" + "".join(
+            traceback.format_exception(args.exc_type, args.exc_value,
+                                       args.exc_traceback)))
+
+    sys.excepthook = _excepthook
+    threading.excepthook = _thread_hook
+    return log_path
+
+
 def _capture(window, path: str, delay_ms: int = 1600) -> None:
     """Grab the window once the first telemetry tick has landed."""
     from PyQt6.QtCore import QTimer
@@ -99,6 +149,8 @@ def main(argv: list[str] | None = None) -> int:
 
     level = logging.DEBUG if args.verbose else logging.INFO
     setup_logging(config_mod.APP_DIR, level=level)
+    crash_log = _install_crash_handlers()
+    log.info("crash diagnostics -> %s", crash_log)
     _apply_preview_flag(args.preview)
 
     from core import config, safety
@@ -106,7 +158,7 @@ def main(argv: list[str] | None = None) -> int:
     cfg = config.store
     mode = "PREVIEW (read-only)" if safety.is_preview() else "LIVE"
     log.info("CloudPulse v%s starting — mode=%s",
-             cfg.get("app.version", "2.0.1"), mode)
+             cfg.get("app.version", "2.0.2"), mode)
 
     from PyQt6.QtCore import Qt, QTimer
     from PyQt6.QtWidgets import QApplication
@@ -140,7 +192,7 @@ def main(argv: list[str] | None = None) -> int:
     app.setWindowIcon(app_icon())
 
     window = MainWindow(cfg, preview=safety.is_preview(),
-                        version=str(cfg.get("app.version", "2.0.1")))
+                        version=str(cfg.get("app.version", "2.0.2")))
     window.switch_page(max(0, min(SETTINGS_INDEX, args.page)))
     window.show()
 

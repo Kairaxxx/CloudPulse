@@ -593,11 +593,14 @@ class TelemetryWorker(QThread):
         self.gpu_every = max(
             1, min(int(cfg.get("telemetry.gpu_sample_every") or 1),
                   _ceil(1.0 * tps)))
+        # a visible Monitor does not need faster than 2 s GPU updates
+        self.gpu_every = max(self.gpu_every, _ceil(2.0 * tps))
         self.wmi_every = max(
             int(cfg.get("telemetry.wmi_sample_every") or 4), _ceil(4.0 * tps))
+        # process-table scans are the heaviest read-only work: 3 s floor
         self.culprit_every = max(
             int(cfg.get("telemetry.culprit_sample_every") or 2),
-            _ceil(2.0 * tps))
+            _ceil(3.0 * tps))
         self.ping_every = max(1, _ceil(1.0 * tps))
         self.ping_target = str(cfg.get("telemetry.ping_target", "1.1.1.1"))
         self.ping_timeout_ms = int(cfg.get("telemetry.ping_timeout_ms", 1000))
@@ -662,7 +665,10 @@ class TelemetryWorker(QThread):
         self._stop = True
 
     def run(self) -> None:
-        psutil.cpu_percent(interval=None)
+        try:
+            psutil.cpu_percent(interval=None)
+        except Exception:  # noqa: BLE001 - priming is optional
+            log.debug("cpu_percent priming failed", exc_info=True)
         tick = 0
         while not self._stop:
             if self._context == "paused":
@@ -672,24 +678,32 @@ class TelemetryWorker(QThread):
                 while not self._stop and time.time() < deadline:
                     time.sleep(0.1)
                 continue
-            started = time.time()
-            tick += 1
             try:
-                sample = self._collect(tick)
-                self.sample_ready.emit(sample)
-            except Exception:  # noqa: BLE001
-                log.exception("telemetry tick failed")
-            elapsed = time.time() - started
-            interval = self.interval
-            if self._context == "idle":
-                # nothing heavy is polling: a 1 s floor keeps the process
-                # near 0% CPU in Task Manager
-                interval = max(interval, 1.0)
-            remaining = interval - elapsed
-            if remaining > 0:
-                deadline = time.time() + remaining
-                while not self._stop and time.time() < deadline:
-                    time.sleep(min(0.1, deadline - time.time()))
+                started = time.time()
+                tick += 1
+                try:
+                    sample = self._collect(tick)
+                    self.sample_ready.emit(sample)
+                except Exception:  # noqa: BLE001
+                    log.exception("telemetry tick failed")
+                elapsed = max(0.0, time.time() - started)
+                interval = self.interval
+                if self._context == "monitor":
+                    # Task Manager itself refreshes once per second - the
+                    # CPU window is 1 s anyway, so 2 Hz only doubled work.
+                    interval = max(interval, 1.0)
+                elif self._context == "idle":
+                    # nothing heavy is polling: a 1 s floor keeps the
+                    # process near 0% CPU in Task Manager
+                    interval = max(interval, 1.0)
+                remaining = interval - elapsed
+                if remaining > 0:
+                    deadline = time.time() + remaining
+                    while not self._stop and time.time() < deadline:
+                        time.sleep(min(0.1, deadline - time.time()))
+            except Exception:  # noqa: BLE001 - the worker must never die
+                log.exception("telemetry loop hiccup")
+                time.sleep(0.25)
         # close PDH queries from the worker thread that used them
         try:
             self._cpu.close()
@@ -771,6 +785,9 @@ class TelemetryWorker(QThread):
             ping_every = 0  # no probe unless Monitor / Network is visible
         elif self._context == "idle":
             ping_every = max(ping_every, _ceil(5.0 / self.interval))
+        elif self._context == "monitor":
+            # 2 s is plenty for the Monitor gauge; Network keeps 1 s
+            ping_every = max(ping_every, _ceil(2.0 / self.interval))
         if ping_every and tick % ping_every == 1:
             rtts = ping_rtts(self.ping_target, count=1,
                              timeout_ms=self.ping_timeout_ms)

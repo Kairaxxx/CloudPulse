@@ -31,6 +31,25 @@ def app_dir() -> Path:
     return Path(__file__).resolve().parent.parent
 
 
+def resource_dirs() -> list[Path]:
+    """Where read-only resources may live, most specific first.
+
+    A frozen exe looks next to itself first and then inside the
+    PyInstaller extraction dir (``sys._MEIPASS``), so a bundled
+    ``config.json`` / assets folder is always found no matter which
+    directory the exe was started from.
+    """
+    dirs: list[Path] = []
+    if getattr(sys, "frozen", False):
+        dirs.append(Path(sys.executable).resolve().parent)
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            dirs.append(Path(meipass))
+    else:
+        dirs.append(Path(__file__).resolve().parent.parent)
+    return dirs
+
+
 APP_DIR = app_dir()
 
 
@@ -47,7 +66,9 @@ def _deep_merge(base: dict, override: dict) -> dict:
 def _read_json(path: Path) -> dict | None:
     try:
         if path.exists():
-            return json.loads(path.read_text(encoding="utf-8"))
+            # utf-8-sig: a JSON file saved by an editor with a BOM must
+            # still load instead of silently falling back to defaults
+            return json.loads(path.read_text(encoding="utf-8-sig"))
     except Exception as exc:  # noqa: BLE001 - config must never crash the app
         log.warning("Could not read %s: %s", path, exc)
     return None
@@ -58,11 +79,22 @@ class ConfigStore:
 
     def __init__(self, base_dir: Path | None = None) -> None:
         self.app_dir = base_dir or APP_DIR
-        self.path = self.app_dir / "config.json"
+        self.path = (base_dir / "config.json") if base_dir is not None \
+            else self._find_config()
         self.local_path = self.app_dir / "config.local.json"
         self.state_path = self.app_dir / "state.json"
         self.data: dict = {}
         self.reload()
+
+    # ------------------------------------------------------------------ #
+    @staticmethod
+    def _find_config() -> Path:
+        """First existing config.json (exe folder, _MEIPASS, project)."""
+        for directory in resource_dirs():
+            candidate = directory / "config.json"
+            if candidate.exists():
+                return candidate
+        return APP_DIR / "config.json"
 
     # ------------------------------------------------------------------ #
     def reload(self) -> None:

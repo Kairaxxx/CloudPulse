@@ -114,16 +114,24 @@ class DnsBenchWorker(QThread):
 
     def run(self) -> None:
         results: list[dict] = []
-        for provider, server in RESOLVERS:
+        try:
+            for provider, server in RESOLVERS:
+                if self._stop:
+                    return
+                try:
+                    stats = benchmark_server(server)
+                except Exception:  # noqa: BLE001 - one server must not stop
+                    log.exception("DNS benchmark failed for %s", server)
+                    continue
+                stats["provider"] = provider
+                results.append(stats)
+                self.row_ready.emit(dict(stats))
             if self._stop:
                 return
-            stats = benchmark_server(server)
-            stats["provider"] = provider
-            results.append(stats)
-            self.row_ready.emit(dict(stats))
-        if self._stop:
-            return
-        self.finished_bench.emit(self._group(results))
+            self.finished_bench.emit(self._group(results))
+        except Exception:  # noqa: BLE001 - the worker must never die
+            log.exception("DNS benchmark worker failed")
+            self.finished_bench.emit([])
 
     @staticmethod
     def _group(results: list[dict]) -> list[dict]:

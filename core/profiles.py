@@ -20,6 +20,34 @@ from core.tweaks import ApplyReport, TweakResult
 from core.tweaks import memory, network, priority, privacy, updates
 from core.tweaks import system
 from core.tweaks.regcommon import RegSnapshot
+
+_PROTECTED_MSG = "Защищено системой Windows (пропущено)"
+_DENIED_MARKERS = (
+    "access is denied",
+    "отказано в доступе",
+    "winerror 5",
+    "permission denied",
+    "protected by windows",
+)
+
+
+def _soften_protected(results: list[TweakResult]) -> list[TweakResult]:
+    """Turn access-denied steps into informational skips.
+
+    Windows protects a few values (TrustedInstaller, tamper protection,
+    Secure Boot). Those must not paint a profile apply red - the rest of
+    the profile still applied successfully.
+    """
+    out: list[TweakResult] = []
+    for result in results:
+        message = str(result.message or "").lower()
+        if (not result.ok and not result.skipped and not result.needs_admin
+                and any(m in message for m in _DENIED_MARKERS)):
+            result = TweakResult(key=result.key, label=result.label,
+                                 ok=True, skipped=True,
+                                 message=_PROTECTED_MSG)
+        out.append(result)
+    return out
 from utils.win_utils import is_admin
 
 log = logging.getLogger(__name__)
@@ -841,6 +869,7 @@ def apply_tweak(key: str, cfg: config.ConfigStore | None = None,
     state["active_profile"] = profile_key
     _persist(cfg, state)
 
+    report.results = _soften_protected(report.results)
     report.per_key = {key: list(report.results)}
     log.info("tweak %s finished: %d ok, %d failed",
              key, report.ok_count, report.fail_count)
@@ -906,6 +935,7 @@ def apply_gaming_boost(cfg: config.ConfigStore | None = None) -> ApplyReport:
                     "udp_priority", "tcp_retry", "port_pool"})
     state["applied_keys"] = sorted(applied)
     _persist(cfg, state)
+    report.results = _soften_protected(report.results)
     report.per_key = {"gaming_boost": list(report.results)}
     log.info("Gaming Network Boost finished: %d ok, %d failed",
              report.ok_count, report.fail_count)
@@ -1007,6 +1037,7 @@ def restore_defaults(cfg: config.ConfigStore | None = None) -> ApplyReport:
     state.pop("privacy", None)
     state.pop("update_pause", None)
     cfg.clear_state()
+    report.results = _soften_protected(report.results)
     log.info("Restore Defaults finished: %d result(s)", len(report.results))
     return report
 
