@@ -324,7 +324,6 @@ class ProcessCard(QFrame):
         self.net = int(row.get("conns") or 0)
         pretty = friendly_name(self.name)
         self.name_lbl.set_full_text(pretty)
-        self.name_lbl.setToolTip(f"{self.name}  ·  PID {self.pid}")
         self.pid_lbl.setText(str(self.pid))
         self.cpu_lbl.setText(f"{self.cpu:.0f}%")
         self.ram_lbl.setText(f"{self.ram:.0f} MB")
@@ -333,10 +332,6 @@ class ProcessCard(QFrame):
         else:
             self.disk_lbl.setText(f"{self.disk:.0f} KB/s")
         self.net_lbl.setText(str(self.net))
-        self.setToolTip(
-            f"{pretty} ({self.name})\nPID {self.pid}\n"
-            f"CPU {self.cpu:.1f}%  ·  RAM {self.ram:.0f} MB\n"
-            f"Disk {self.disk:.1f} KB/s  ·  {self.net} socket(s)")
         self.badge_cpu.setVisible(False)
         self.badge_ram.setVisible(False)
         self.badge_disk.setVisible(False)
@@ -610,13 +605,9 @@ class MonitorPage(QWidget):
         actions.setSpacing(10)
         self.btn_end = QPushButton("  " + i18n.tr("End Task") + "  ")
         self.btn_end.setObjectName("ghost")
-        self.btn_end.setToolTip(
-            i18n.tr("Stops the selected process. Protected system processes are refused."))
         self.btn_end.clicked.connect(self._end_selected)
         self.btn_prio = QPushButton("  " + i18n.tr("Set High Priority") + "  ")
         self.btn_prio.setObjectName("ghost")
-        self.btn_prio.setToolTip(
-            i18n.tr("Raises the selected process priority so the CPU schedules it sooner."))
         self.btn_prio.clicked.connect(self._prioritise_selected)
         self.task_status = QLabel("")
         self.task_status.setObjectName("faint")
@@ -672,10 +663,6 @@ class MonitorPage(QWidget):
         has = self._selected_pid is not None
         self.btn_end.setEnabled(has and not self._blocked_end)
         self.btn_prio.setEnabled(has and not self._blocked_end)
-        if self._blocked_end:
-            tip = i18n.tr("Locked in read-only preview mode")
-            self.btn_end.setToolTip(tip)
-            self.btn_prio.setToolTip(tip)
 
     def _apply_filter(self, _text: str = "") -> None:
         needle = (self.search_input.text() or "").strip().lower()

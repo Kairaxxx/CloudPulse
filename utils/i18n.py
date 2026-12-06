@@ -38,6 +38,7 @@ LANGUAGES: dict[str, str] = {
     "fr": "Français",
     "es": "Español",
     "zh": "中文 (简体)",
+    "ko": "한국어",
 }
 DEFAULT_LANGUAGE = "ru"
 
@@ -978,6 +979,23 @@ TRANSLATIONS["de"].update(DE_EXTRA)
 TRANSLATIONS["fr"] = FR
 TRANSLATIONS["es"] = ES
 TRANSLATIONS["zh"] = ZH
+
+# v2.0: every new string of the 2.0 release lives in
+# utils/translations_v2.py (five languages, one table each).
+from utils.translations_v2 import V2 as _V2  # noqa: E402
+
+for _code, _table in _V2.items():
+    TRANSLATIONS.setdefault(_code, {}).update(_table)
+del _code, _table
+
+# Korean (한국어) - the seventh language - lives in its own table.
+from utils.translations_ko import KO as _KO  # noqa: E402
+from utils.translations_release import RELEASE as _RELEASE  # noqa: E402
+
+for _code, _table in _RELEASE.items():
+    TRANSLATIONS.setdefault(_code, {}).update(_table)
+TRANSLATIONS.setdefault("ko", {}).update(_KO)
+del _KO, _RELEASE, _code, _table
 
 
 # --------------------------------------------------------------------------- #

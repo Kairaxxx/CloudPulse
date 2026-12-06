@@ -11,7 +11,8 @@ Windows repair actions.
   Free Memory action (working-set trim + standby purge, gated).
 * **Windows Repair & Quick Actions** - restart Explorer, clear the update
   cache, flush DNS + Winsock, clear shader caches, restart the audio
-  service, DISM/SFC health check and control-panel shortcuts.
+  service, rebuild the icon/thumbnail cache, resync the system clock and
+  DISM/SFC health check plus control-panel shortcuts.
 
 Startup Manager, the Power Countdown timer and the PC specs card were
 removed in v1.5.0. Everything degrades gracefully in ``--preview``:
@@ -23,7 +24,7 @@ from __future__ import annotations
 
 import logging
 
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (
     QSizePolicy,
     QFrame,
@@ -41,6 +42,7 @@ from ui import dialogs, theme
 from ui.widgets.cards import Chip, SectionCard, ValueBar
 from ui.widgets.flow import FlowLayout
 from ui.widgets.info import InfoButton
+from ui.widgets.wraplabel import WrapLabel
 from utils import i18n
 from utils.elevation import AdminBanner, needs_banner
 from utils.win_utils import is_admin, run_hidden
@@ -91,6 +93,8 @@ _PLAN_LABELS = {
 
 class ToolboxPage(QWidget):
     """Cleaner · Power plans · RAM · Repair."""
+
+    scans_finished = pyqtSignal()  # a cache scan / clean just finished
 
     def __init__(self, cfg: config.ConfigStore, parent=None) -> None:
         super().__init__(parent)
@@ -178,29 +182,24 @@ class ToolboxPage(QWidget):
             check.setCheckable(True)
             check.setFixedSize(26, 20)
             check.setStyleSheet("padding: 0px; font-size: 10pt;")
-            check.setToolTip(i18n.tr("Include this target in the next clean"))
             check.toggled.connect(
                 lambda on, k=key: self.clean_vars.__setitem__(k, on))
             check.setChecked(True)
             name_col = QVBoxLayout()
             name_col.setSpacing(1)
-            name = QLabel(label)
+            name = WrapLabel(label)
             name.setStyleSheet(f"color: {theme.TEXT}; font-size: 9pt;")
-            name.setWordWrap(True)
             i18n.bind(name, label)
-            part = QLabel("")
+            part = WrapLabel("")
             part.setStyleSheet(
                 f"color: {theme.TEXT_FAINT}; font-size: 7.5pt;")
-            part.setWordWrap(False)
             name_col.addWidget(name)
             name_col.addWidget(part)
             size = QLabel("—")
             size.setStyleSheet(
                 f"color: {theme.TEXT_DIM}; font-size: 8.5pt; "
                 'font-family:"Consolas","Cascadia Mono",monospace;')
-            size.setMinimumWidth(250)
             status = Chip(i18n.tr("scanning…"), None)
-            status.setMinimumWidth(190)
             row.addWidget(check, 0, Qt.AlignmentFlag.AlignTop)
             row.addLayout(name_col, 1)
             row.addWidget(size)
@@ -219,10 +218,11 @@ class ToolboxPage(QWidget):
         self.btn_clean.clicked.connect(self._clean_selected)
         clean_actions.addWidget(self.btn_scan)
         clean_actions.addWidget(self.btn_clean)
-        self.clean_status = QLabel("")
-        self.clean_status.setObjectName("faint")
-        clean_actions.addWidget(self.clean_status, stretch=1)
+        clean_actions.addStretch(1)
         clean_card.body.addLayout(clean_actions)
+        self.clean_status = WrapLabel("")
+        self.clean_status.setObjectName("faint")
+        clean_card.body.addWidget(self.clean_status)
         layout.addWidget(clean_card)
         self._scan_queued = False
 
@@ -271,7 +271,7 @@ class ToolboxPage(QWidget):
             "--preview.",
             "reversible"))
         self.ram_card = ram_card
-        self.ram_headline = QLabel("--")
+        self.ram_headline = WrapLabel("--")
         self.ram_headline.setObjectName("h2")
         self.ram_headline.setStyleSheet(
             f"color: {theme.TEXT}; font-size: 14pt; font-weight: 700;")
@@ -351,12 +351,15 @@ class ToolboxPage(QWidget):
         self.btn_icon_cache = QPushButton(
             i18n.tr("Rebuild Icon & Thumbnail Cache + Shell Refresh"))
         self.btn_icon_cache.clicked.connect(self._rebuild_icon_cache)
+        self.btn_time_sync = QPushButton(
+            i18n.tr("Resync System Clock (Windows Time)"))
+        self.btn_time_sync.clicked.connect(self._resync_time)
         repair_host = QWidget()
         repair_flow = FlowLayout(repair_host, 0, 10, 8)
         for button in (self.btn_restart_explorer, self.btn_clear_updates,
                        self.btn_health, self.btn_flush_winsock,
                        self.btn_shader_clear, self.btn_audio_reset,
-                       self.btn_icon_cache):
+                       self.btn_icon_cache, self.btn_time_sync):
             button.setObjectName("ghost")
             repair_flow.addWidget(button)
         repair_card.body.addWidget(repair_host)
@@ -392,6 +395,12 @@ class ToolboxPage(QWidget):
 
         # defer the slow read-only work until the page is first shown
         self._started = False
+
+        # Full-width cards exactly like Boost: an Expanding policy plus the
+        # scroll area's own widgetResizable stretch (no width cap here).
+        for card in self.findChildren(SectionCard):
+            card.setSizePolicy(QSizePolicy.Policy.Expanding,
+                               QSizePolicy.Policy.Preferred)
 
     # ------------------------------------------------------------------ #
     def showEvent(self, event) -> None:  # noqa: N802
@@ -464,6 +473,7 @@ class ToolboxPage(QWidget):
 
     def _on_scan_done(self, result: object) -> None:
         self.btn_scan.setEnabled(True)
+        self.scans_finished.emit()
         if not isinstance(result, list):
             self.clean_status.setText(
                 f"scan failed: {result.get('error', '') if isinstance(result, dict) else ''}")
@@ -538,6 +548,7 @@ class ToolboxPage(QWidget):
 
     def _on_clean_done(self, result: object) -> None:
         self.btn_clean.setEnabled(True)
+        self.scans_finished.emit()
         if isinstance(result, dict):
             if "blocked" in result:
                 dialogs.preview_info(self, "Clean Selected")
@@ -742,6 +753,10 @@ class ToolboxPage(QWidget):
     def _rebuild_icon_cache(self) -> None:
         self._run_repair("Rebuild Icon & Thumbnail Cache",
                          repair.rebuild_icon_cache)
+
+    def _resync_time(self) -> None:
+        self._run_repair("Resync System Clock (Windows Time)",
+                         repair.resync_time)
 
     def _on_repair_done(self, result: object) -> None:
         if isinstance(result, dict):

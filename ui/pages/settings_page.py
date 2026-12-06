@@ -1,29 +1,26 @@
-"""Settings tab (v1.5.0) — opened from the titlebar gear icon.
+"""Settings tab (v2.0) — opened from the titlebar gear icon.
 
 Sections:
 - Language: six languages
-- Appearance: seven themes, ten accent swatches, opacity (drag only),
+- Appearance: eight themes, a tight 2x4 accent grid, opacity (drag only),
   glow/border intensity
-- Behavior & Config: default startup tab, tray, hotkey, start-with-Windows
-- Configuration Backup & Safety: export/import/reset + confirm toggle
+- Behavior & Config: default startup tab, tray, hotkey, start-with-Windows,
+  confirm-before-apply
+- Window & Closing: close-to-tray preference + comfortable/compact density
 - Safety & Mode / About
 """
 
 from __future__ import annotations
 
-import json
 import logging
-from pathlib import Path
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QSizePolicy,
-    QFileDialog,
     QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
-    QMessageBox,
     QPushButton,
     QScrollArea,
     QSlider,
@@ -41,27 +38,33 @@ from utils import i18n
 
 log = logging.getLogger(__name__)
 
-# (key, label, color) — theme palettes (v1.5.0: seven)
+# (key, label, color) — theme palettes (v2.0: eight)
 _THEMES = [
     ("obsidian", "Obsidian Purple", "#8B5CF6"),
     ("monochrome", "Pure Monochrome", "#FFFFFF"),
     ("midnight", "Midnight Blue", "#3B82F6"),
     ("crimson", "Crimson Dark", "#E05268"),
-    ("emerald", "Cyber Emerald", "#12DF8F"),
-    ("paper", "Pure White & Black", "#000000"),
+    ("emerald", "Forest Slate", "#12DF8F"),
     ("amethyst", "Amethyst Night", "#A78BFA"),
+    ("solar", "Solar Black & Gold", "#F5C518"),
+    ("amber_graphite", "Amber Graphite", "#FF9F1C"),
+    ("paper", "Pure White & Black", "#000000"),
     ("crimson_obsidian", "Crimson Obsidian", "#E0344E"),
 ]
 
+# tight 2x4 grid: purple / pink / red / orange / gold / cyan / emerald / white
 _ACCENTS = [
-    ("#8B5CF6", "Purple"), ("#3B82F6", "Blue"), ("#22D3EE", "Cyan"),
-    ("#12DF8F", "Emerald"), ("#E05268", "Crimson"), ("#F59E0B", "Amber"),
-    ("#FFFFFF", "White"), ("#10B981", "Neon Emerald"),
-    ("#67E8F9", "Ice Cyan"), ("#F43F5E", "Crimson Sunset"),
+    ("#8B5CF6", "Purple"), ("#EC4899", "Vibrant Pink"),
+    ("#E11D48", "Crimson Red"), ("#F97316", "Tangerine Orange"),
+    ("#FBBF24", "Solar Gold"), ("#22D3EE", "Cyan"),
+    ("#12DF8F", "Emerald"), ("#FFFFFF", "White"),
 ]
 
+_ACCENT_COLS = 4
+
 _START_PAGES = [
-    ("Boost", 0), ("Monitor", 1), ("Network", 2), ("Toolbox", 3), ("Updates", 4),
+    ("Boost", 0), ("Monitor", 1), ("Network", 2), ("Games", 3),
+    ("Health", 4), ("Toolbox", 5), ("Updates", 6),
 ]
 
 
@@ -85,6 +88,7 @@ class SettingsPage(QWidget):
                  on_refresh_changed=None, on_tray_changed=None,
                  on_hotkey_changed=None, on_unit_changed=None,
                  on_glow_changed=None, on_language_changed=None,
+                 on_close_to_tray_changed=None, on_density_changed=None,
                  parent=None) -> None:
         super().__init__(parent)
         self.cfg = cfg
@@ -98,6 +102,8 @@ class SettingsPage(QWidget):
         self.on_unit_changed = on_unit_changed
         self.on_glow_changed = on_glow_changed
         self.on_language_changed = on_language_changed
+        self.on_close_to_tray_changed = on_close_to_tray_changed
+        self.on_density_changed = on_density_changed
         self._theme_buttons: dict[str, QPushButton] = {}
         self._accent_buttons: dict[str, QPushButton] = {}
         self._page_buttons: dict[int, QPushButton] = {}
@@ -169,27 +175,31 @@ class SettingsPage(QWidget):
         row = FlowLayout(theme_host, 0, 8, 8)
         for index, (key, label, swatch) in enumerate(_THEMES):
             btn = QPushButton(f"  {i18n.tr(label)}  ")
-            btn.setToolTip(i18n.tr(label))
             btn.clicked.connect(lambda _=False, k=key: self._set_theme(k))
             self._theme_buttons[key] = btn
             row.addWidget(btn)
         appear.body.addWidget(theme_host)
 
         appear.body.addWidget(self._label("Accent color"))
-        arow = QGridLayout()
-        arow.setHorizontalSpacing(8)
-        arow.setVerticalSpacing(8)
+        accent_host = QWidget()
+        arow = QGridLayout(accent_host)
+        arow.setContentsMargins(0, 0, 0, 0)
+        # tight, centred 2x4 grid - no column stretch, so no huge gaps
+        arow.setHorizontalSpacing(12)
+        arow.setVerticalSpacing(12)
         for index, (color, name) in enumerate(_ACCENTS):
             btn = QPushButton()
             btn.setFixedSize(28, 28)
-            btn.setToolTip(f"{i18n.tr(name)} ({color})")
             btn.setStyleSheet(self._swatch_style(color, color.lower() == theme.accent().lower()))
             btn.clicked.connect(lambda _=False, c=color: self._set_accent(c))
             self._accent_buttons[color.lower()] = btn
-            # 2 rows x 5 columns
-            arow.addWidget(btn, index // 5, index % 5,
-                           Qt.AlignmentFlag.AlignLeft)
-        appear.body.addLayout(arow)
+            arow.addWidget(btn, index // _ACCENT_COLS, index % _ACCENT_COLS,
+                           Qt.AlignmentFlag.AlignCenter)
+        appear.body.addWidget(accent_host, alignment=Qt.AlignmentFlag.AlignHCenter)
+        self.accent_label = QLabel("")
+        self.accent_label.setObjectName("faint")
+        self.accent_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        appear.body.addWidget(self.accent_label)
 
         # opacity (mouse drag only - the wheel is ignored)
         appear.body.addWidget(self._label("Window opacity (85% – 100%)"))
@@ -226,9 +236,9 @@ class SettingsPage(QWidget):
         i18n.bind(beh.title_label, "BEHAVIOR & CONFIG")
         beh.add_header_right(InfoButton(
             "Behavior",
-            "Startup tab, tray icon, the Alt+G hotkey and autostart. "
-            "Start with Windows writes a single HKCU Run entry, so it is "
-            "locked in --preview. Config export/import is local file I/O.",
+            "Startup tab, tray icon, the Alt+G hotkey, autostart and the "
+            "confirmation prompt before system tweaks. Start with Windows "
+            "writes a single HKCU Run entry, so it is locked in --preview.",
             "reversible"))
         beh.body.addWidget(self._label("Default startup tab"))
         trow = QHBoxLayout()
@@ -247,57 +257,64 @@ class SettingsPage(QWidget):
         self.autostart_toggle = AnimatedToggle(checked=startup.autostart_enabled())
         if safety.is_preview():
             self.autostart_toggle.setEnabled(False)
-            self.autostart_toggle.setToolTip("Locked in --preview (would write to HKCU\\Run)")
         self.tray_toggle.toggled.connect(self._tray_changed)
         self.hotkey_toggle.toggled.connect(self._hotkey_changed)
         self.autostart_toggle.toggled.connect(self._autostart_changed)
         beh.body.addLayout(self._toggle_row("System tray icon", "Show CloudPulse in the notification area when running.", self.tray_toggle))
         beh.body.addLayout(self._toggle_row("Global hotkey (Alt+G)", "Show/hide the window from anywhere.", self.hotkey_toggle))
         beh.body.addLayout(self._toggle_row("Launch with Windows", "Adds a single HKCU Run entry (gated in --preview).", self.autostart_toggle))
-        layout.addWidget(beh)
-
-        # ---- Configuration Backup & Safety ----------------------------- #
-        backup = SectionCard("CONFIGURATION BACKUP & SAFETY")
-        i18n.bind(backup.title_label, "CONFIGURATION BACKUP & SAFETY")
-        backup.add_header_right(InfoButton(
-            "Configuration backup",
-            "Keeps your settings safe: export config.local.json to a file, "
-            "import it on any PC, or reset everything to defaults. The "
-            "confirmation switch decides whether system tweaks ask you "
-            "first before they run.",
-            "reversible"))
         self.confirm_toggle = AnimatedToggle(
             checked=bool(cfg.get("ui.confirm_before_apply", True)))
         self.confirm_toggle.toggled.connect(self._confirm_changed)
-        backup.body.addLayout(self._toggle_row(
+        beh.body.addLayout(self._toggle_row(
             "Confirm before applying system tweaks",
             "Ask for confirmation before Apply Profile, DNS changes, "
             "cleanup and other system tweaks.",
             self.confirm_toggle))
+        layout.addWidget(beh)
 
-        brow = QHBoxLayout()
-        brow.setSpacing(8)
-        self.btn_export = QPushButton(i18n.tr("Export config…"))
-        self.btn_export.clicked.connect(self._export_config)
-        self.btn_import = QPushButton(i18n.tr("Import config…"))
-        self.btn_import.clicked.connect(self._import_config)
-        self.btn_reset = QPushButton(i18n.tr("Reset to defaults"))
-        self.btn_reset.setObjectName("ghost")
-        self.btn_reset.clicked.connect(self._reset_local)
-        brow.addWidget(self.btn_export)
-        brow.addWidget(self.btn_import)
-        brow.addStretch(1)
-        brow.addWidget(self.btn_reset)
-        backup.body.addLayout(brow)
-        self.backup_note = QLabel(
-            "Your settings live in config.local.json - export a copy "
-            "before big changes.")
-        self.backup_note.setObjectName("faint")
-        self.backup_note.setWordWrap(True)
-        self.backup_note.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-        i18n.bind(self.backup_note, "Your settings live in config.local.json - export a copy before big changes.")
-        backup.body.addWidget(self.backup_note)
-        layout.addWidget(backup)
+        # ---- Window & closing (v2.0) ---------------------------------- #
+        win = SectionCard("WINDOW & CLOSING")
+        i18n.bind(win.title_label, "WINDOW & CLOSING")
+        win.add_header_right(InfoButton(
+            "Window and closing",
+            "Decides what the X button does - keep CloudPulse running in "
+            "the system tray, or close it completely - and how tight the "
+            "interface feels. Both apply instantly and are saved to "
+            "config.local.json.",
+            "safe"))
+        self.close_to_tray_toggle = AnimatedToggle(
+            checked=bool(cfg.get("ui.close_to_tray", False)))
+        self.close_to_tray_toggle.toggled.connect(self._close_to_tray_changed)
+        win.body.addLayout(self._toggle_row(
+            "Close button (X) minimizes to tray",
+            "CloudPulse keeps running quietly in the notification area; "
+            "use the tray menu to quit for real.",
+            self.close_to_tray_toggle))
+
+        win.body.addWidget(self._label("Interface density"))
+        drow = QHBoxLayout()
+        drow.setSpacing(8)
+        self.density_buttons: dict[str, QPushButton] = {}
+        for value, label in (("comfortable", "Comfortable"),
+                             ("compact", "Compact")):
+            btn = QPushButton(i18n.tr(label))
+            btn.clicked.connect(lambda _=False, v=value: self._set_density(v))
+            self.density_buttons[value] = btn
+            drow.addWidget(btn)
+        drow.addStretch(1)
+        win.body.addLayout(drow)
+        self.density_note = QLabel(
+            "Comfortable keeps generous card padding; Compact tightens "
+            "buttons, inputs and page margins so more fits on screen.")
+        self.density_note.setObjectName("faint")
+        self.density_note.setWordWrap(True)
+        self.density_note.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+        i18n.bind(self.density_note,
+                  "Comfortable keeps generous card padding; Compact tightens "
+                  "buttons, inputs and page margins so more fits on screen.")
+        win.body.addWidget(self.density_note)
+        layout.addWidget(win)
 
         # ---- Safety & mode --------------------------------------------- #
         safety_card = SectionCard("SAFETY & MODE")
@@ -329,7 +346,7 @@ class SettingsPage(QWidget):
         # ---- About ----------------------------------------------------- #
         about = SectionCard("ABOUT")
         i18n.bind(about.title_label, "ABOUT")
-        version = str(cfg.get("app.version", "1.5.2"))
+        version = str(cfg.get("app.version", "2.0.0"))
         self.about_label = QLabel(
             f"CloudPulse v{version}\n"
             f"Config: {cfg.path}\n"
@@ -348,6 +365,7 @@ class SettingsPage(QWidget):
         self._sync_accent_buttons()
         self._sync_start_page_buttons()
         self._sync_language_buttons()
+        self._sync_density_buttons()
 
     # ------------------------------------------------------------------ #
     def _set_language(self, code: str) -> None:
@@ -431,8 +449,14 @@ class SettingsPage(QWidget):
 
     def _sync_accent_buttons(self) -> None:
         cur = theme.accent().lower()
+        names = {color.lower(): name for color, name in _ACCENTS}
         for color, btn in self._accent_buttons.items():
             btn.setStyleSheet(self._swatch_style(color, color == cur))
+        if hasattr(self, "accent_label"):
+            selected = names.get(cur, cur)
+            self.accent_label.setText(
+                i18n.tr("Selected") + ": " + i18n.tr(selected)
+                + f"  ·  {cur.upper()}")
 
     # ---- opacity ----------------------------------------------------- #
     def _opacity_changed(self, value: int) -> None:
@@ -493,42 +517,34 @@ class SettingsPage(QWidget):
             return
         self.autostart_toggle.setChecked(startup.autostart_enabled(), animate=False)
 
-    # ---- config import/export/reset ---------------------------------- #
-    def _export_config(self) -> None:
-        path, _ = QFileDialog.getSaveFileName(self, "Export config.local.json", str(self.cfg.local_path), "JSON (*.json)")
-        if not path:
-            return
-        try:
-            data = json.loads(self.cfg.local_path.read_text(encoding="utf-8")) if self.cfg.local_path.exists() else {}
-            Path(path).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-            QMessageBox.information(self, "Exported", f"Config exported to:\n{path}")
-        except Exception as exc:  # noqa: BLE001
-            dialogs.show_error(self, str(exc), "Export failed")
+    # ---- window & closing (v2.0) ------------------------------------- #
+    def _close_to_tray_changed(self, checked: bool) -> None:
+        if self.on_close_to_tray_changed is not None:
+            self.on_close_to_tray_changed(bool(checked))
+        else:
+            self.cfg.update_local({"ui": {"close_to_tray": bool(checked)}})
 
-    def _import_config(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Import config.local.json", str(self.cfg.app_dir), "JSON (*.json)")
-        if not path:
-            return
-        try:
-            data = json.loads(Path(path).read_text(encoding="utf-8"))
-            if not isinstance(data, dict):
-                raise ValueError("Config file must contain a JSON object.")
-            self.cfg.replace_local(data)
-            QMessageBox.information(self, "Imported", "Config imported. Restart CloudPulse to apply all changes cleanly.")
-        except Exception as exc:  # noqa: BLE001
-            dialogs.show_error(self, str(exc), "Import failed")
+    def _set_density(self, value: str) -> None:
+        if self.on_density_changed is not None:
+            self.on_density_changed(value)
+        else:
+            theme.set_density(value)
+            self.cfg.update_local({"ui": {"density": value}})
+        self._sync_density_buttons()
 
-    def _reset_local(self) -> None:
-        if QMessageBox.question(self, "Reset settings", "Reset config.local.json to defaults?") != QMessageBox.StandardButton.Yes:
-            return
-        self.cfg.reset_local()
-        QMessageBox.information(self, "Reset", "Local config reset. Restart CloudPulse to fully apply defaults.")
+    def _sync_density_buttons(self) -> None:
+        current = theme.density()
+        for value, btn in self.density_buttons.items():
+            btn.setObjectName("primary" if value == current else "ghost")
+            btn.style().unpolish(btn)
+            btn.style().polish(btn)
 
     # ---- misc -------------------------------------------------------- #
     def refresh_theme(self) -> None:
         self._sync_theme_buttons()
         self._sync_accent_buttons()
         self._sync_language_buttons()
+        self._sync_density_buttons()
         mode = "READ-ONLY PREVIEW" if safety.is_preview() else "LIVE"
         mode_tone = "color: #E2A93B;" if safety.is_preview() else f"color: {theme.OK};"
         self.mode_label.setStyleSheet(f"{mode_tone} font-size: 10pt; font-weight: 700;")

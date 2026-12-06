@@ -95,9 +95,6 @@ class AdminBanner(QWidget):
 
         self.btn = QPushButton("  " + i18n.tr("Restart as Administrator") + "  ")
         self.btn.setObjectName("primary")
-        self.btn.setToolTip(i18n.tr(
-            "Relaunch CloudPulse with administrator rights (Windows will "
-            "ask for permission)."))
         self.btn.clicked.connect(self._on_click)
         row.addWidget(self.btn, 0, Qt.AlignmentFlag.AlignVCenter)
 

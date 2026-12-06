@@ -263,6 +263,41 @@ TWEAKS: dict[str, TweakSpec] = {
         detail="Sets PCIe ASPM to moderate power savings so the link idles cooler and quieter while browsing.",
         icon="power",
     ),
+    # ---- v2.0 Network tab additions ------------------------------------ #
+    "tcp_retry": TweakSpec(
+        key="tcp_retry",
+        label="Fast TCP Recovery After Loss",
+        detail="Retransmits a lost packet after 3 tries instead of 5 (TcpMaxDataRetransmissions=3), so one dropped packet costs well under a second instead of the full back-off.",
+        icon="network",
+        requires_admin=True,
+    ),
+    "port_pool": TweakSpec(
+        key="port_pool",
+        label="Wide Ephemeral Port Pool + Short TIME-WAIT",
+        detail="Opens the full 65534-port user range and cuts TIME-WAIT to 30 s (MaxUserPort / TcpTimedWaitDelay), so a busy game, launcher and voice chat never run out of connections.",
+        icon="network",
+        requires_admin=True,
+    ),
+    # ---- v2.0 Boost additions ------------------------------------------ #
+    "gpu_power_shader": TweakSpec(
+        key="gpu_power_shader",
+        label="Optimize Shader Cache Size & GPU Power Management Mode",
+        detail="Pins the graphics driver to maximum performance (PowerMizer off) and clears stale shader caches so they rebuild at the right size instead of growing unbounded.",
+        icon="game",
+        requires_admin=True,
+    ),
+    "bg_apps_presence": TweakSpec(
+        key="bg_apps_presence",
+        label="Disable Background Apps & Game Bar Presence Writer",
+        detail="Stops Store/UWP apps from running in the background and turns off the Xbox Game Bar presence writer so no hidden overlay keeps watching your game.",
+        icon="game",
+    ),
+    "copilot_widgets": TweakSpec(
+        key="copilot_widgets",
+        label="Disable Copilot & Widgets",
+        detail="Removes the Copilot button, the Widgets board and the taskbar chat icon, and turns Copilot off by policy - less background work and a cleaner taskbar.",
+        icon="shield",
+    ),
 }
 
 
@@ -301,7 +336,7 @@ SECTIONS: dict[str, SectionSpec] = {
                "scheduling on, Game Bar capture hooks off and lighter "
                "transparency effects.",
         tweaks=("fullscreen_opt", "gpu_sched", "game_dvr", "visual_fx",
-                "mpo_off"),
+                "mpo_off", "gpu_power_shader"),
     ),
     "bloat_clean": SectionSpec(
         key="bloat_clean",
@@ -322,14 +357,24 @@ SECTIONS: dict[str, SectionSpec] = {
         tweaks=("ram_shader", "hibernation_off", "sysmain", "dns_refresh",
                 "io_page_lock"),
     ),
-    "net_lag": SectionSpec(
-        key="net_lag",
-        name="Network Optimizer & Anti-Lag",
-        detail="Six low-latency network optimizations: TCP NoDelay and fast "
-               "ACKs, network throttling off, NIC power saving off, QoS "
-               "DSCP priority for games and socket buffer tuning.",
-        tweaks=("net_stack", "game_qos", "socket_tuning", "nic_offload",
-                "tcp_global", "udp_priority"),
+    "stream_headroom": SectionSpec(
+        key="stream_headroom",
+        name="Streaming & Recording Headroom",
+        detail="Keeps the encoder fed while you play: Xbox Game Bar capture "
+               "hooks off (OBS/ShadowPlay do the work instead), MMCSS gives "
+               "the game the High scheduling category, the texture streaming "
+               "buffer is raised for smooth asset loads and the desktop "
+               "composition stays light under load.",
+        tweaks=("game_dvr", "mmcss", "io_page_lock", "visual_fx"),
+    ),
+    "storage_streaming": SectionSpec(
+        key="storage_streaming",
+        name="Texture & Asset Streaming Speed",
+        detail="Feeds the game from disk faster: critical I/O of the active "
+               "app gets high priority, the paging file/streaming buffer is "
+               "tuned for large textures, SysMain prefetch noise is off and "
+               "hibernation is disabled so nothing competes for the drive.",
+        tweaks=("io_priority", "io_page_lock", "sysmain", "hibernation_off"),
     ),
     # ---- Low Latency --------------------------------------------------- #
     "input_usb": SectionSpec(
@@ -367,6 +412,15 @@ SECTIONS: dict[str, SectionSpec] = {
                "and every CPU core responsive.",
         tweaks=("msi_mode", "dyn_tick"),
     ),
+    "display_latency": SectionSpec(
+        key="display_latency",
+        name="Display & VSync Latency Cut",
+        detail="Shortens the road from pixel to panel: the flip queue is "
+               "kept at one frame, multi-plane overlays and fullscreen "
+               "optimizations are off and hardware GPU scheduling is on, so "
+               "frames are presented as soon as the GPU finishes them.",
+        tweaks=("frame_queue", "mpo_off", "gpu_sched", "fullscreen_opt"),
+    ),
     # ---- Chill --------------------------------------------------------- #
     "quiet_power": SectionSpec(
         key="quiet_power",
@@ -400,14 +454,44 @@ SECTIONS: dict[str, SectionSpec] = {
                "and the PCIe/USB link uses gentle power saving.",
         tweaks=("search_uwp", "delivery_bw", "pcie_power_save"),
     ),
+    "thermal_quiet": SectionSpec(
+        key="thermal_quiet",
+        name="Thermal & Fan Comfort",
+        detail="Stays cool and quiet: caps the CPU clock a little below the "
+               "maximum so heat and fan noise drop noticeably, trims idle "
+               "standby memory gently and lets the PCIe/USB link sleep "
+               "between bursts of work.",
+        tweaks=("thermal_cap", "gentle_trim", "pcie_power_save"),
+    ),
+    "focus_quiet": SectionSpec(
+        key="focus_quiet",
+        name="Focus & Distraction Silence",
+        detail="A calmer desktop: tips, suggested apps and Start promotions "
+               "are off, search indexing and background UWP apps pause, and "
+               "Windows Update download bandwidth is throttled so nothing "
+               "pops up or hogs the line while you work.",
+        tweaks=("bloat_tips", "search_uwp", "delivery_bw"),
+    ),
+    "telemetry_bloat": SectionSpec(
+        key="telemetry_bloat",
+        name="Windows Telemetry & Bloat Cleanup",
+        detail="Stops Windows' background chatter: telemetry and diagnostic "
+               "services off (DiagTrack), Copilot and Widgets disabled, the "
+               "Xbox Game Bar background DVR off and Start Menu suggestions "
+               "silenced.",
+        tweaks=("svc_telemetry", "copilot_widgets", "game_dvr", "bloat_tips",
+                "bg_apps_presence"),
+    ),
 }
 
 PROFILE_SECTIONS: dict[str, tuple[str, ...]] = {
-    "max_fps": ("cpu_sched", "gpu_frame", "bloat_clean", "mem_cache"),
+    "max_fps": ("cpu_sched", "gpu_frame", "bloat_clean", "mem_cache",
+                "stream_headroom", "storage_streaming", "telemetry_bloat"),
     "low_latency": ("input_usb", "timer_mmcss", "dwm_full",
-                    "kernel_latency"),
+                    "kernel_latency", "display_latency"),
     "chill": ("quiet_power", "update_telemetry", "standby_trim",
-              "quiet_comfort"),
+              "quiet_comfort", "thermal_quiet", "focus_quiet",
+              "telemetry_bloat"),
 }
 
 
@@ -446,34 +530,35 @@ PROFILES: dict[str, ProfileSpec] = {
         key="max_fps",
         name="Max FPS (Full Performance)",
         subtitle="Deep Windows performance tuning",
-        detail="Comprehensive FPS/latency profile: all four performance sections - scheduler, core parking, I/O priority, MMCSS/timer, Ultimate power + USB/PCIe, fullscreen/MPO, hardware GPU scheduling, Game DVR, visuals, telemetry services, indexing/UWP, tips off, RAM/shader cleanup and hibernation/SysMain off.",
+        detail="Comprehensive FPS/latency profile: CPU/scheduler, GPU & frame pacing, deep Windows bloat & service cleanup, memory/shader purge, streaming headroom, texture & asset streaming and a Windows telemetry & bloat cleanup bundle.",
         default_enabled=[
             "scheduler", "svc_telemetry", "search_uwp", "game_dvr", "visual_fx",
             "power_plan", "ram_shader", "dns_refresh",
             "core_parking", "fullscreen_opt", "io_priority", "mmcss",
             "gpu_sched", "bloat_tips", "hibernation_off", "sysmain",
             "dyn_tick", "io_page_lock", "sched_telemetry", "mpo_off",
+            "gpu_power_shader", "bg_apps_presence", "copilot_widgets",
         ],
         power_mode="ultimate",
     ),
     "low_latency": ProfileSpec(
         key="low_latency",
         name="Low Latency (High-End PC)",
-        subtitle="Network-first, no RAM/background changes",
-        detail="Leaves RAM/background apps untouched; focuses on input/USB polling responsiveness, MMCSS timer precision, unparked cores and clean fullscreen presentation.",
+        subtitle="Input-first, no RAM/background changes",
+        detail="Leaves RAM/background apps untouched; focuses on input/USB polling responsiveness, MMCSS timer precision, unparked cores, a one-frame flip queue (display latency) and DWM presentation - five sections, network tweaks live on the Network tab.",
         default_enabled=["scheduler", "mmcss", "core_parking",
                          "mouse_accel", "usb_input_lock", "frame_queue",
-                         "msi_mode", "dyn_tick"],
+                         "msi_mode", "dyn_tick", "mpo_off"],
         power_mode="high",
     ),
     "chill": ProfileSpec(
         key="chill",
         name="Chill / Quiet Mode",
         subtitle="Balanced & quiet",
-        detail="Balanced power plan, calmer visuals, no Game DVR hooks and a DNS refresh - minimal intervention.",
+        detail="Balanced power plan, calmer visuals, no Game DVR hooks, a gentle thermal cap, quiet background activity and a Windows telemetry & bloat cleanup bundle - seven sections, minimal intervention.",
         default_enabled=["power_plan", "dns_refresh", "visual_fx", "game_dvr",
                          "delivery_bw", "thermal_cap", "gentle_trim",
-                         "search_uwp", "pcie_power_save"],
+                         "search_uwp", "pcie_power_save", "copilot_widgets"],
         power_mode="balanced",
     ),
 }
@@ -731,6 +816,25 @@ def apply_tweak(key: str, cfg: config.ConfigStore | None = None,
     elif key == "pcie_power_save":
         report.results += system.apply_pcie_power_save(state)
 
+    elif key == "tcp_retry":
+        snapshot = RegSnapshot.from_list(state.get("registry"))
+        report.results += network.apply_tcp_retry(snapshot, admin=admin)
+        _merge_registry(state, snapshot)
+
+    elif key == "port_pool":
+        snapshot = RegSnapshot.from_list(state.get("registry"))
+        report.results += network.apply_port_pool(snapshot, admin=admin)
+        _merge_registry(state, snapshot)
+
+    elif key == "gpu_power_shader":
+        report.results += system.apply_gpu_power_shader(state)
+
+    elif key == "bg_apps_presence":
+        report.results += system.apply_bg_apps_presence(state)
+
+    elif key == "copilot_widgets":
+        report.results += system.apply_copilot_widgets(state)
+
     applied = set(state.get("applied_keys") or [])
     applied.add(key)
     state["applied_keys"] = sorted(applied)
@@ -773,7 +877,8 @@ def apply_enabled(cfg: config.ConfigStore | None = None) -> ApplyReport:
 
 def apply_gaming_boost(cfg: config.ConfigStore | None = None) -> ApplyReport:
     """1-click Gaming Network Boost (Network tab): TCP anti-jitter + throttling
-    off + NIC power saving off + DSCP 46 QoS for the built-in game list.
+    off + NIC power saving off + DSCP 46 QoS for the built-in game list, plus
+    fast retry after packet loss and a wide ephemeral port pool.
 
     Everything is recorded (registry snapshot, NIC/QoS state) so the regular
     Restore Defaults puts it all back. Raises SafetyBlock in --preview.
@@ -793,10 +898,12 @@ def apply_gaming_boost(cfg: config.ConfigStore | None = None) -> ApplyReport:
     report.results += network.apply_nic_offload(snapshot, admin=admin)
     report.results += network.apply_tcp_global(admin=admin)
     report.results += network.apply_udp_priority(snapshot, state, admin=admin)
+    report.results += network.apply_tcp_retry(snapshot, admin=admin)
+    report.results += network.apply_port_pool(snapshot, admin=admin)
     _merge_registry(state, snapshot)
     applied = set(state.get("applied_keys") or [])
     applied.update({"net_stack", "game_qos", "nic_offload", "tcp_global",
-                    "udp_priority"})
+                    "udp_priority", "tcp_retry", "port_pool"})
     state["applied_keys"] = sorted(applied)
     _persist(cfg, state)
     report.per_key = {"gaming_boost": list(report.results)}

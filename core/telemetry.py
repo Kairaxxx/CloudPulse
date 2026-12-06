@@ -651,10 +651,12 @@ class TelemetryWorker(QThread):
     def set_context(self, context: str) -> None:
         """Tell the worker which page is visible ('monitor'|'network'|'idle').
 
-        Plain attribute write (GIL-atomic) - safe from the UI thread.
+        ``paused`` is used while the window is hidden/minimized: the loop
+        then sleeps without collecting anything at all. Plain attribute
+        write (GIL-atomic) - safe from the UI thread.
         """
         self._context = context if context in ("monitor", "network",
-                                               "idle") else "idle"
+                                               "idle", "paused") else "idle"
 
     def stop(self) -> None:
         self._stop = True
@@ -663,6 +665,13 @@ class TelemetryWorker(QThread):
         psutil.cpu_percent(interval=None)
         tick = 0
         while not self._stop:
+            if self._context == "paused":
+                # window hidden / minimized to tray: no timer, no probe,
+                # no sample - the process drops to ~0% CPU
+                deadline = time.time() + 0.5
+                while not self._stop and time.time() < deadline:
+                    time.sleep(0.1)
+                continue
             started = time.time()
             tick += 1
             try:
@@ -719,24 +728,27 @@ class TelemetryWorker(QThread):
         # read from the native "\Processor Information(_Total)\% Processor
         # Utility" counter (clamped 0..100), fallbacks handled in the sampler.
         cpu_pct = self._cpu_window_value()
-        cpu_per_core = self._cpu.per_core()
-        if not cpu_per_core:
-            try:
-                cpu_per_core = [float(x) for x in psutil.cpu_percent(percpu=True)]
-            except Exception:  # noqa: BLE001
-                cpu_per_core = []
+        cpu_per_core: list[float] = []
         freq = None
-        try:
-            freq = self._cpu.frequency_mhz()
-        except Exception:  # noqa: BLE001
-            freq = None
-        if not freq:
+        if full:
+            cpu_per_core = self._cpu.per_core()
+            if not cpu_per_core:
+                try:
+                    cpu_per_core = [
+                        float(x) for x in psutil.cpu_percent(percpu=True)]
+                except Exception:  # noqa: BLE001
+                    cpu_per_core = []
             try:
-                f = psutil.cpu_freq()
-                if f and f.current:
-                    freq = round(float(f.current), 0)
+                freq = self._cpu.frequency_mhz()
             except Exception:  # noqa: BLE001
-                pass
+                freq = None
+            if not freq:
+                try:
+                    f = psutil.cpu_freq()
+                    if f and f.current:
+                        freq = round(float(f.current), 0)
+                except Exception:  # noqa: BLE001
+                    pass
         mem = psutil.virtual_memory()
         now = time.time()
         # Task Manager "In use" = total - available.
@@ -754,9 +766,12 @@ class TelemetryWorker(QThread):
             self._cpu_temp = self._sample_wmi_temp()
 
         ping_every = self.ping_every
-        if self._context == "idle":
+        network = self._context in ("monitor", "network")
+        if not network:
+            ping_every = 0  # no probe unless Monitor / Network is visible
+        elif self._context == "idle":
             ping_every = max(ping_every, _ceil(5.0 / self.interval))
-        if tick % ping_every == 1:
+        if ping_every and tick % ping_every == 1:
             rtts = ping_rtts(self.ping_target, count=1,
                              timeout_ms=self.ping_timeout_ms)
             ping_ms = rtts[0] if rtts else None

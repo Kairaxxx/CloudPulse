@@ -298,8 +298,8 @@ class ProfileChip(QPushButton):
 
     def __init__(self, spec: profiles.ProfileSpec, active: bool,
                  parent=None) -> None:
-        # short pill text (the parenthetical stays in the tooltip) so three
-        # chips always fit the row, in every language
+        # short pill text so three chips always fit the row, in every
+        # language (the full name + subtitle live in the selector card)
         short = spec.name.split(" (")[0]
         super().__init__(short, parent)
         self.key = spec.key
@@ -307,7 +307,6 @@ class ProfileChip(QPushButton):
         self.setChecked(active)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMinimumHeight(30)
-        self.setToolTip(f"{spec.name} - {spec.subtitle}")
         self._apply_style()
 
     def set_active(self, active: bool) -> None:
@@ -460,14 +459,10 @@ class BoostPage(QWidget):
 
         self.btn_restore = QPushButton(i18n.tr("Restore Defaults"))
         self.btn_restore.setObjectName("ghost")
-        self.btn_restore.setToolTip(
-            i18n.tr("Revert every change made by Apply Profile"))
         self.btn_restore.clicked.connect(self._on_restore)
 
         self.btn_apply = QPushButton("  " + i18n.tr("Apply Profile") + "  ")
         self.btn_apply.setObjectName("primary")
-        self.btn_apply.setToolTip(
-            i18n.tr("Apply the active profile's enabled tweaks"))
         self.btn_apply.clicked.connect(self._on_apply)
 
         action_row.addWidget(self.btn_restore)

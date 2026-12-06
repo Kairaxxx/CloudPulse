@@ -1,9 +1,10 @@
-﻿"""Updates & News tab (v1.5.0) - release timeline + safe update check.
+﻿"""Updates & News tab (v2.0) - release timeline + safe update check.
 
-v1.4.0 turned the changelog into a proper timeline: version badges
-(LATEST / PUBLIC / BETA PREP / FIX), full dates and categorised tags
-(NEW / IMPROVED / FIXED) on every entry, expandable from v1.5.0 down to
-v1.0.0.
+The changelog is a proper timeline: version badges (LATEST / PUBLIC /
+BETA PREP / FIX), full dates and categorised tags (NEW / IMPROVED /
+FIXED / REMOVED) on every entry, expandable from v2.0.0 down to v1.0.0.
+The update check only reads a local ``update_manifest.json`` - CloudPulse
+never downloads or installs anything by itself.
 """
 
 from __future__ import annotations
@@ -49,9 +50,135 @@ _BADGE_TONES = {
     "FIX": "warn",
 }
 
-RELEASE_NOTES = [{'version': 'v1.5.2',
-  'date': '05.12.2026',
+RELEASE_NOTES = [{'version': 'v2.0.0',
+  'date': '06.12.2026',
   'badges': ['LATEST'],
+  'title': 'MAJOR RELEASE - Drivers hub, Games teaser and the v2.0 refresh',
+  'items': [
+      # ------------------------- Added ------------------------------- #
+      {'tag': 'NEW',
+       'text': 'Added the Drivers tab - an official driver search hub with '
+               'GPU, motherboard, CPU and Audio & LAN categories.'},
+      {'tag': 'NEW',
+       'text': 'Added auto-fill of your exact hardware: the Drivers tab '
+               'reads your GPU, board, CPU or audio device with a read-only '
+               'WMI query.'},
+      {'tag': 'NEW',
+       'text': 'Added a Find Driver in Browser button that opens the '
+               'matching official NVIDIA, AMD, Intel, ASUS, MSI, Gigabyte, '
+               'ASRock or Realtek page.'},
+      {'tag': 'NEW',
+       'text': 'Added quick official portal buttons for NVIDIA, AMD, '
+               'Intel, Realtek, ASUS, MSI, Gigabyte, ASRock, Logitech '
+               'G HUB, Razer Synapse and HyperX, plus one-click model '
+               'presets for RTX 50/40/30, Radeon RX 7000/6000, AM5/AM4, '
+               'Z790/B760 and Realtek audio & LAN.'},
+      {'tag': 'NEW',
+       'text': 'Added the Games tab teaser: per-game auto profiles are marked '
+               'Coming Soon on a clean card instead of a half-working '
+               'scanner.'},
+      {'tag': 'NEW',
+       'text': 'Added two Max FPS tweaks: Optimize Shader Cache Size & GPU '
+               'Power Management Mode, and Disable Background Apps & Game '
+               'Bar Presence Writer.'},
+      {'tag': 'NEW',
+       'text': 'Added Fast TCP Recovery and a Wide Ephemeral Port Pool to '
+               'the Network Optimizer.'},
+      {'tag': 'NEW',
+       'text': 'Added Nizhny Novgorod and Minsk to the server radar.'},
+      {'tag': 'NEW',
+       'text': 'Added a Windows Telemetry & Bloat Cleanup bundle to Max FPS '
+               'and Chill: DiagTrack telemetry, Copilot & Widgets, Xbox Game '
+               'Bar DVR and Start Menu suggestions.'},
+      {'tag': 'NEW',
+       'text': 'Added the Solar Black & Gold and Amber Graphite themes while '
+               'keeping every earlier theme.'},
+      {'tag': 'NEW',
+       'text': 'Added four accent colours - Vibrant Pink, Crimson Red, '
+               'Tangerine Orange and Solar Gold - in a tight 2x4 picker.'},
+      {'tag': 'NEW',
+       'text': 'Added Korean (한국어): the whole interface now speaks seven '
+               'languages.'},
+      {'tag': 'NEW',
+       'text': 'Added two new IP:Port presets (OpenDNS and AdGuard) with zero '
+               'duplicates in the latency checker.'},
+      {'tag': 'NEW',
+       'text': 'Added a Window & Closing settings card: close (X) to the '
+               'tray and a Comfortable / Compact density switch.'},
+      {'tag': 'NEW',
+       'text': 'Added an NVIDIA / DirectX crash dumps & telemetry logs '
+               'target to the Toolbox cache cleaner.'},
+      {'tag': 'NEW',
+       'text': 'Added a Resync System Clock (Windows Time) repair action to '
+               'Toolbox.'},
+      # ----------------------- Improved ----------------------------- #
+      {'tag': 'IMPROVED',
+       'text': 'Network and ping tweaks moved out of Max FPS and Low '
+               'Latency - the Network tab is now their single home.'},
+      {'tag': 'IMPROVED',
+       'text': 'The Network optimizer prompt is a crisp expand hint without '
+               'a hardcoded tweak count, and the boost subtitle is fully '
+               'translated.'},
+      {'tag': 'IMPROVED',
+       'text': 'The server radar is cleaner and better spaced, and the '
+               'Russia & CIS list keeps only the cities that actually '
+               'answer.'},
+      {'tag': 'IMPROVED',
+       'text': 'The Cyber Emerald theme was renamed Forest Slate to match '
+               'its new palette.'},
+      {'tag': 'IMPROVED',
+       'text': 'The packet stress test picks its count with compact '
+               '10 | 20 | 30 | 50 | 100 pills.'},
+      {'tag': 'IMPROVED',
+       'text': 'Smart DNS replaced the retired Level3 resolvers with '
+               'NextDNS.'},
+      {'tag': 'IMPROVED',
+       'text': 'Toolbox cards now span the full window width like Boost, so '
+               'file counts are never truncated.'},
+      {'tag': 'IMPROVED',
+       'text': 'The accent swatches sit in a tight centred 2x4 grid - the '
+               'wide gaps between columns are gone.'},
+      {'tag': 'IMPROVED',
+       'text': 'The interface was refreshed: seven pill tabs, a Drivers '
+               'glyph, a gradient accent pill and softer 14px cards.'},
+      {'tag': 'IMPROVED',
+       'text': 'Settings offers seven start pages, so CloudPulse can open on '
+               'any tab.'},
+      {'tag': 'IMPROVED',
+       'text': 'Deep CPU & RAM optimization: telemetry, ping, process scans '
+               'and chart repaints pause when their tab is hidden or the '
+               'window is in the tray; garbage collection and a working-set '
+               'trim run after startup, tab switches and heavy scans; the '
+               'stylesheet and icons are cached.'},
+      {'tag': 'IMPROVED',
+       'text': 'The Network optimizer card was reorganised into nine rows, '
+               'each with its own toggle.'},
+      # ------------------------- Fixed ------------------------------ #
+      {'tag': 'FIXED',
+       'text': 'Fixed the packet-count pills being squeezed to 40px, which '
+               'clipped the 50 and 100 labels.'},
+      {'tag': 'FIXED',
+       'text': 'Toolbox content can no longer run wider than its viewport - '
+               'rows shrink or wrap instead of clipping off the right edge.'},
+      {'tag': 'FIXED',
+       'text': 'Fixed the tab highlight staying lit after opening Settings.'},
+      # ------------------------ Removed ----------------------------- #
+      {'tag': 'REMOVED',
+       'text': 'Removed the half-working game scanner and the old Health tab '
+               '- Games is now an honest Coming Soon card.'},
+      {'tag': 'REMOVED',
+       'text': 'Removed Khabarovsk and Samara from the Russia & CIS radar.'},
+      {'tag': 'REMOVED',
+       'text': 'Removed duplicate IP:Port presets from the latency checker.'},
+      {'tag': 'REMOVED',
+       'text': 'Removed every hover tooltip - only the clickable info '
+               'buttons remain.'},
+      {'tag': 'REMOVED',
+       'text': 'Removed the standalone Configuration Backup card from '
+               'Settings.'}]},
+ {'version': 'v1.5.2',
+  'date': '05.12.2026',
+  'badges': ['PUBLIC'],
   'title': 'New theme, deeper Boost libraries and a final layout fix',
   'items': [{'tag': 'NEW',
              'text': 'Added the Crimson Obsidian theme - deep charcoal black '
@@ -475,11 +602,11 @@ class UpdatesPage(QWidget):
         layout.addStretch(1)
 
     def _status_text(self) -> str:
-        ver = str(self.cfg.get("app.version", "1.4.0"))
+        ver = str(self.cfg.get("app.version", "2.0.0"))
         return f"Installed version: v{ver}"
 
     def _check_updates(self) -> None:
-        ver = str(self.cfg.get("app.version", "1.4.0"))
+        ver = str(self.cfg.get("app.version", "2.0.0"))
         manifest = Path(self.cfg.app_dir) / "update_manifest.json"
         try:
             if not manifest.exists():

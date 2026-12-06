@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "CloudPulse",
-    "version": "1.5.2"
+    "version": "2.0.0"
   },
   "theme": {
     "selected": "obsidian",
@@ -94,13 +94,13 @@
       {"id": "spb", "name": "Санкт-Петербург / St. Petersburg", "region": "russia_cis", "host": "www.vk.com", "port": 443},
       {"id": "ekb", "name": "Екатеринбург / Yekaterinburg", "region": "russia_cis", "host": "www.e1.ru", "port": 443},
       {"id": "nsk", "name": "Новосибирск / Novosibirsk", "region": "russia_cis", "host": "www.ngs.ru", "port": 443},
-      {"id": "khv", "name": "Хабаровск / Khabarovsk", "region": "russia_cis", "host": "www.khv.ru", "port": 443},
       {"id": "vvo", "name": "Владивосток / Vladivostok", "region": "russia_cis", "host": "www.vl.ru", "port": 443},
-      {"id": "sam", "name": "Самара / Samara", "region": "russia_cis", "host": "www.samara.ru", "port": 443},
       {"id": "rov", "name": "Ростов-на-Дону / Rostov-on-Don", "region": "russia_cis", "host": "www.rostov.ru", "port": 443},
       {"id": "krd", "name": "Краснодар / Krasnodar", "region": "russia_cis", "host": "www.kuban.ru", "port": 443},
       {"id": "kzn", "name": "Казань / Kazan", "region": "russia_cis", "host": "www.tatar.ru", "port": 443},
       {"id": "ala", "name": "Алматы / Almaty", "region": "russia_cis", "host": "www.ps.kz", "port": 443},
+      {"id": "nng", "name": "Нижний Новгород / Nizhny Novgorod", "region": "russia_cis", "host": "www.nn.ru", "port": 443},
+      {"id": "min", "name": "Минск / Minsk", "region": "russia_cis", "host": "www.onliner.by", "port": 443},
       {"id": "fra", "name": "Франкфурт / Frankfurt", "region": "europe", "host": "www.hetzner.com", "port": 443},
       {"id": "sto", "name": "Стокгольм / Stockholm", "region": "europe", "host": "www.netnod.se", "port": 443},
       {"id": "waw", "name": "Варшава / Warsaw", "region": "europe", "host": "www.onet.pl", "port": 443},

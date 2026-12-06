@@ -97,6 +97,40 @@ def flush_dns_winsock() -> TweakResult:
                        message="; ".join(notes) + ".")
 
 
+def resync_time() -> TweakResult:
+    """Force a Windows Time (w32tm) resync - fixes a drifting clock.
+
+    A wrong clock breaks TLS handshakes, logins and scheduled tasks, so a
+    one-click resync against time.windows.com is a genuine repair action.
+    """
+    safety.require_live("Resync System Clock (Windows Time)")
+    if not is_admin():
+        return TweakResult(key="time_sync", label=LABEL, ok=False,
+                           needs_admin=True, message="Requires administrator.")
+    notes: list[str] = []
+    try:
+        svc = run_hidden(["net", "start", "w32time"], timeout=20)
+        if getattr(svc, "returncode", 1) == 0:
+            notes.append("Windows Time service running")
+        cp = run_hidden(["w32tm", "/resync", "/force"], timeout=25)
+        text = ((getattr(cp, "stdout", "") or "")
+                + (getattr(cp, "stderr", "") or "")).lower()
+        ok = ("success" in text
+              or getattr(cp, "returncode", 1) == 0
+              and "error" not in text)
+        if ok:
+            notes.append("clock resynced with time.windows.com")
+        else:
+            notes.append("w32tm could not resync (clock drifted or the "
+                         "service is disabled)")
+        return TweakResult(key="time_sync", label=LABEL, ok=ok,
+                           needs_admin=not ok,
+                           message="; ".join(notes) + ".")
+    except Exception as exc:  # noqa: BLE001
+        return TweakResult(key="time_sync", label=LABEL, ok=False,
+                           message=str(exc))
+
+
 def reset_audio_service() -> TweakResult:
     """Restart the Windows Audio service (sound glitches fix)."""
     safety.require_live("Reset Windows Audio Service")

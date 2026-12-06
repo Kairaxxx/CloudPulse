@@ -49,8 +49,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--page", type=int, default=0, metavar="N",
-        help="open on page N (0 Boost, 1 Monitor, 2 Network, "
-             "3 Toolbox, 4 Updates, 5 Settings)",
+        help="open on page N (0 Boost, 1 Monitor, 2 Network, 3 Games, "
+             "4 Drivers, 5 Toolbox, 6 Updates, 7 Settings)",
     )
     parser.add_argument(
         "--shot-delay", type=float, default=1.6, metavar="SECONDS",
@@ -106,24 +106,26 @@ def main(argv: list[str] | None = None) -> int:
     cfg = config.store
     mode = "PREVIEW (read-only)" if safety.is_preview() else "LIVE"
     log.info("CloudPulse v%s starting — mode=%s",
-             cfg.get("app.version", "1.5.2"), mode)
+             cfg.get("app.version", "2.0.0"), mode)
 
     from PyQt6.QtCore import Qt, QTimer
     from PyQt6.QtWidgets import QApplication
 
     from ui import theme
-    from ui.main_window import MainWindow
+    from ui.main_window import SETTINGS_INDEX, MainWindow
     from utils import i18n
 
     # language first: every page builds its labels already translated
     i18n.set_language(str(cfg.get("ui.language", "ru")))
 
-    # restore the persisted palette / accent / glow
-    theme.set_theme(str(cfg.get("theme.selected", "obsidian")))
+    # restore the persisted palette / accent / glow / density
+    if not theme.set_theme(str(cfg.get("theme.selected", "obsidian"))):
+        theme.set_theme(theme.DEFAULT_THEME)
     saved_accent = cfg.get("theme.accent")
     if isinstance(saved_accent, str) and saved_accent.startswith("#"):
         theme.set_accent(saved_accent)
     theme.set_glow(bool(cfg.get("theme.glow", True)))
+    theme.set_density(str(cfg.get("ui.density", "comfortable")))
 
     QApplication.setAttribute(
         Qt.ApplicationAttribute.AA_DontUseNativeMenuBar, True)
@@ -138,8 +140,8 @@ def main(argv: list[str] | None = None) -> int:
     app.setWindowIcon(app_icon())
 
     window = MainWindow(cfg, preview=safety.is_preview(),
-                        version=str(cfg.get("app.version", "1.5.2")))
-    window.switch_page(max(0, min(5, args.page)))
+                        version=str(cfg.get("app.version", "2.0.0")))
+    window.switch_page(max(0, min(SETTINGS_INDEX, args.page)))
     window.show()
 
     if args.screenshot:

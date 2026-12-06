@@ -122,37 +122,47 @@ def draw_logo(p: QPainter, s: int, color: str = "#7B8CDE",
 
 
 def _drawer_dashboard(p: QPainter, s: int, color: str) -> None:
-    """Gauge / dashboard glyph."""
+    """Speedometer gauge with tick marks — the Boost tab."""
     rect = QRectF(s * 0.14, s * 0.16, s * 0.72, s * 0.72)
     pen = _pen(color, max(1.7, s * 0.085))
     p.setPen(pen)
     p.setBrush(Qt.BrushStyle.NoBrush)
-    from PyQt6.QtCore import QRectF as _  # noqa: F401  (keep import local)
     p.drawArc(rect, int(165 * 16), int(210 * 16))
-    # needle
-    import math
-    angle = math.radians(165 + 210 * 0.66)
+    # graduation ticks around the scale
     cx, cy = rect.center().x(), rect.center().y()
-    r = rect.width() * 0.34
+    r_out = rect.width() * 0.5
+    for frac in (0.0, 0.25, 0.5, 0.75, 1.0):
+        ang = math.radians(165 + 210 * frac)
+        p.drawLine(QPointF(cx + (r_out - s * 0.02) * math.cos(ang),
+                           cy + (r_out - s * 0.02) * math.sin(ang)),
+                   QPointF(cx + (r_out - s * 0.12) * math.cos(ang),
+                           cy + (r_out - s * 0.12) * math.sin(ang)))
+    # needle
+    angle = math.radians(165 + 210 * 0.66)
+    r = rect.width() * 0.32
     p.drawLine(QPointF(cx, cy),
                QPointF(cx + r * math.cos(angle), cy + r * math.sin(angle)))
     p.setPen(Qt.PenStyle.NoPen)
     p.setBrush(QColor(color))
-    p.drawEllipse(QPointF(cx, cy), s * 0.055, s * 0.055)
+    p.drawEllipse(QPointF(cx, cy), s * 0.065, s * 0.065)
 
 
 def _drawer_telemetry(p: QPainter, s: int, color: str) -> None:
-    """Heartbeat / pulse line."""
-    pen = _pen(color, max(1.9, s * 0.09))
+    """Monitor screen with a heartbeat line — the Monitor tab."""
+    pen = _pen(color, max(1.5, s * 0.072))
     p.setPen(pen)
-    path = QPainterPath(QPointF(s * 0.10, s * 0.55))
-    path.lineTo(QPointF(s * 0.32, s * 0.55))
-    path.lineTo(QPointF(s * 0.43, s * 0.26))
-    path.lineTo(QPointF(s * 0.57, s * 0.76))
-    path.lineTo(QPointF(s * 0.67, s * 0.45))
-    path.lineTo(QPointF(s * 0.78, s * 0.55))
-    path.lineTo(QPointF(s * 0.92, s * 0.55))
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.drawRoundedRect(QRectF(s * 0.09, s * 0.17, s * 0.82, s * 0.60),
+                      s * 0.13, s * 0.13)
+    path = QPainterPath(QPointF(s * 0.20, s * 0.49))
+    path.lineTo(QPointF(s * 0.33, s * 0.49))
+    path.lineTo(QPointF(s * 0.41, s * 0.31))
+    path.lineTo(QPointF(s * 0.53, s * 0.67))
+    path.lineTo(QPointF(s * 0.61, s * 0.49))
+    path.lineTo(QPointF(s * 0.80, s * 0.49))
     p.drawPath(path)
+    # stand
+    p.drawLine(QPointF(s * 0.36, s * 0.86), QPointF(s * 0.64, s * 0.86))
 
 
 def _drawer_radar(p: QPainter, s: int, color: str) -> None:
@@ -255,15 +265,78 @@ def _drawer_globe(p: QPainter, s: int, color: str) -> None:
 
 
 def _drawer_wrench(p: QPainter, s: int, color: str) -> None:
-    """Spanner / wrench — the Toolbox tab."""
+    """Double-ended spanner (ring + open jaw) — the Toolbox tab."""
     pen = _pen(color, max(1.6, s * 0.078))
     p.setPen(pen)
     p.setBrush(Qt.BrushStyle.NoBrush)
-    p.drawLine(QPointF(s * 0.33, s * 0.67), QPointF(s * 0.63, s * 0.37))
-    p.drawEllipse(QPointF(s * 0.30, s * 0.70), s * 0.115, s * 0.115)
-    jaw = QRectF(s * 0.55, s * 0.13, s * 0.34, s * 0.34)
-    # open C jaw, gap facing up-right (away from the handle)
+    # handle
+    p.drawLine(QPointF(s * 0.34, s * 0.66), QPointF(s * 0.62, s * 0.38))
+    # open jaw, gap facing up-right (away from the handle)
+    jaw = QRectF(s * 0.56, s * 0.13, s * 0.35, s * 0.35)
     p.drawArc(jaw, int(345 * 16), int(300 * 16))
+    # closed ring end
+    ring = QRectF(s * 0.14, s * 0.52, s * 0.32, s * 0.32)
+    p.drawEllipse(ring.center(), s * 0.16, s * 0.16)
+
+
+def _drawer_gamepad(p: QPainter, s: int, color: str) -> None:
+    """Gamepad silhouette with a D-pad and two buttons — the Games tab."""
+    pen = _pen(color, max(1.5, s * 0.070))
+    p.setPen(pen)
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.drawRoundedRect(QRectF(s * 0.09, s * 0.29, s * 0.82, s * 0.46),
+                      s * 0.21, s * 0.21)
+    # D-pad
+    p.drawLine(QPointF(s * 0.30, s * 0.44), QPointF(s * 0.30, s * 0.61))
+    p.drawLine(QPointF(s * 0.215, s * 0.525), QPointF(s * 0.385, s * 0.525))
+    # action buttons
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor(color))
+    p.drawEllipse(QPointF(s * 0.66, s * 0.45), s * 0.048, s * 0.048)
+    p.drawEllipse(QPointF(s * 0.76, s * 0.58), s * 0.048, s * 0.048)
+
+
+def _drawer_health(p: QPainter, s: int, color: str) -> None:
+    """Heart outline with a pulse trace — Health & Benchmark tab."""
+    pen = _pen(color, max(1.5, s * 0.072))
+    p.setPen(pen)
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    heart = QPainterPath(QPointF(s * 0.50, s * 0.82))
+    heart.cubicTo(QPointF(s * 0.14, s * 0.58), QPointF(s * 0.16, s * 0.20),
+                  QPointF(s * 0.36, s * 0.20))
+    heart.cubicTo(QPointF(s * 0.46, s * 0.20), QPointF(s * 0.50, s * 0.30),
+                  QPointF(s * 0.50, s * 0.37))
+    heart.cubicTo(QPointF(s * 0.50, s * 0.30), QPointF(s * 0.54, s * 0.20),
+                  QPointF(s * 0.64, s * 0.20))
+    heart.cubicTo(QPointF(s * 0.84, s * 0.20), QPointF(s * 0.86, s * 0.58),
+                  QPointF(s * 0.50, s * 0.82))
+    heart.closeSubpath()
+    p.drawPath(heart)
+    pulse = QPainterPath(QPointF(s * 0.27, s * 0.50))
+    pulse.lineTo(QPointF(s * 0.40, s * 0.50))
+    pulse.lineTo(QPointF(s * 0.46, s * 0.40))
+    pulse.lineTo(QPointF(s * 0.55, s * 0.62))
+    pulse.lineTo(QPointF(s * 0.61, s * 0.50))
+    pulse.lineTo(QPointF(s * 0.74, s * 0.50))
+    p.drawPath(pulse)
+
+
+def _drawer_drivers(p: QPainter, s: int, color: str) -> None:
+    """Microchip with a download arrow - the Drivers tab."""
+    pen = _pen(color, max(1.5, s * 0.07))
+    p.setPen(pen)
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.drawRoundedRect(QRectF(s * 0.22, s * 0.22, s * 0.56, s * 0.56),
+                      s * 0.12, s * 0.12)
+    for t in (0.36, 0.50, 0.64):
+        p.drawLine(QPointF(s * t, s * 0.10), QPointF(s * t, s * 0.22))
+        p.drawLine(QPointF(s * t, s * 0.78), QPointF(s * t, s * 0.90))
+        p.drawLine(QPointF(s * 0.10, s * t), QPointF(s * 0.22, s * t))
+        p.drawLine(QPointF(s * 0.78, s * t), QPointF(s * 0.90, s * t))
+    p.drawLine(QPointF(s * 0.50, s * 0.33), QPointF(s * 0.50, s * 0.56))
+    p.drawLine(QPointF(s * 0.40, s * 0.46), QPointF(s * 0.50, s * 0.57))
+    p.drawLine(QPointF(s * 0.60, s * 0.46), QPointF(s * 0.50, s * 0.57))
+    p.drawLine(QPointF(s * 0.40, s * 0.66), QPointF(s * 0.60, s * 0.66))
 
 
 def _drawer_sparkle(p: QPainter, s: int, color: str) -> None:
@@ -308,6 +381,9 @@ _DRAWERS = {
     "globe": _drawer_globe,
     "wrench": _drawer_wrench,
     "sparkle": _drawer_sparkle,
+    "gamepad": _drawer_gamepad,
+    "health": _drawer_health,
+    "drivers": _drawer_drivers,
     "settings": _drawer_settings,
     "lock": _drawer_lock,
     "shield": _drawer_shield,
@@ -319,6 +395,8 @@ _DRAWERS = {
     "ram": _drawer_telemetry,
     "toolbox": _drawer_wrench,
     "updates": _drawer_sparkle,
+    "games": _drawer_gamepad,
+    "heart": _drawer_health,
 }
 
 

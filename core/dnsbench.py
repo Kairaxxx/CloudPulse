@@ -35,8 +35,8 @@ RESOLVERS: list[tuple[str, str]] = [
     ("AdGuard", "94.140.15.15"),
     ("OpenDNS", "208.67.222.222"),
     ("OpenDNS", "208.67.220.220"),
-    ("Level3", "4.2.2.1"),
-    ("Level3", "4.2.2.2"),
+    ("NextDNS", "45.90.28.0"),
+    ("NextDNS", "45.90.30.0"),
     ("Comodo Secure", "8.26.56.26"),
     ("Comodo Secure", "8.20.247.20"),
 ]
@@ -140,7 +140,7 @@ class DnsBenchWorker(QThread):
             elif b is not None and a is not None and b < a:
                 grouped[provider] = row
         order = ["Cloudflare", "Google", "Yandex", "Quad9", "AdGuard",
-                 "OpenDNS", "Level3", "Comodo Secure"]
+                 "OpenDNS", "NextDNS", "Comodo Secure"]
         out = [grouped[p] for p in order if p in grouped]
         out += [v for k, v in grouped.items() if k not in order]
         return out

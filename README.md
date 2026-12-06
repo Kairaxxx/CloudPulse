@@ -1,19 +1,17 @@
-﻿# CloudPulse v1.5.0
+﻿# CloudPulse v2.0.0
 
-A compact Windows desktop utility (Python + PyQt6): **real profile-based system tweaks**, a **Task Manager-style live monitor**, and a **Network Suite** (1-click gaming boost, smart DNS, stack repair, region-grouped server radar) in a frameless, six-language UI.
+A compact Windows desktop utility (Python + PyQt6): **real profile-based system tweaks**, a **Task Manager-style live monitor**, a **Network Suite** (1-click gaming boost, smart DNS, stack repair, region-grouped server radar) and an official **driver search hub** in a frameless, seven-language UI.
 
-## What's new in v1.5.0 (public release, 05.12.2026)
+## What's new in v2.0.0 (major release, 06.12.2026)
 
-- **Cloud app icon everywhere:** a high-contrast white-cloud-on-violet mark shipped as `assets/cloudpulse.ico` (16/32/48/64/128/256 px) + 256 px PNG, used by the window, taskbar, tray, titlebar emblem and the `CloudPulse.exe` build (`tools/gen_icon.py` regenerates it).
-- **Six languages:** Русский (default), English, Deutsch, Français, Español, 中文（简体）- switchable live, 430+ strings per language, no English leftovers in the Russian UI.
-- **Profile-specific Boost:** only the selected profile's sections are rendered - Max FPS (CPU & Scheduler, GPU & Frame Pacing, Bloat & Service Cleanup, Memory & Shader Cache), Low Latency (Input & USB/HID, Timer & MMCSS, DWM/Fullscreen) and Chill (Quiet Power, Update & Telemetry Pause, Standby Trim). The redundant *Custom* profile was removed - every profile is already fully customizable by expanding its sections.
-- **Crisp toggles + zero-lag accordion:** a 42×22 switch with uniform padding and one animation, and a 150 ms accordion that measures its rows once (per language) instead of on every click.
-- **Task Manager parity, for real:** CPU % reads the exact PDH `\Processor Information(_Total)\% Processor Utility` counter and GPU % sums every `\GPU Engine(*)` instance of the busiest adapter like the Performance tab. Two PDH decoding bugs were fixed (multi-string wildcard expansion and the formatted-value structure), so the numbers are real instead of 0.
-- **Monitor overhaul:** large centred readouts inside every gauge (CPU %, GPU %, RAM GB, PING ms), four gauges spread across the full width, localized chart titles with plain-language subtitles and a labelled process inspector (PID / CPU % / Memory / Disk / Network) with System Idle filtered out.
-- **Network overhaul:** 30 region-grouped servers with filter pills (Russia & CIS, Europe, Asia, Americas), eight DNS providers (Cloudflare, Google, Yandex, Quad9, AdGuard, OpenDNS, Level3, Comodo Secure), and a professional expandable **Network Optimizer & Anti-Lag** card with six real toggleable optimizations (TCP NoDelay, fast ACKs, throttling off, NIC power saving off, QoS DSCP priority, socket buffer tuning).
-- **Toolbox rebuilt:** Startup Manager and the Power Timer are gone; the cache cleaner gained Browser/WebView2 and Windows Update/temp-log targets with aligned columns; the Power Plan Switcher (Balanced / High / Ultimate) and a Hardware & OS Specs card with Copy Specs were added; three new repair actions (Flush DNS & Winsock, Clear Shader Cache, Reset Audio Service).
-- **Settings tightened:** the Monitoring & Network section was removed, two new themes (Pure White & Black, Amethyst Night) and three accents (Neon Emerald, Ice Cyan, Crimson Sunset) were added, the opacity slider ignores the mouse wheel (drag only), and a Configuration Backup & Safety card handles export/import/reset plus a "confirm before applying" switch.
-- **Polish everywhere:** every `?` button is small, aligned and explains only practical effects in all six languages.
+- **Drivers tab:** a dark-glass official driver search hub with GPU / motherboard / CPU / Audio & LAN category pills, a model box, **Auto-fill My Hardware** (read-only WMI detection) and a **Find Driver in Browser** button that opens the matching official NVIDIA, AMD, Intel, ASUS, MSI, Gigabyte, ASRock or Realtek page. Quick official portal buttons for NVIDIA, AMD, Intel and Realtek are one click away.
+- **Games (coming soon):** the half-working scanner was removed; per-game auto profiles are now an honest, clean *Coming Soon* teaser card.
+- **Seven languages:** Русский (default), English, Deutsch, Français, Español, 中文（简体） and 한국어 - switchable live in Settings.
+- **Boost:** network/ping tweaks moved to the Network tab, two new Max FPS tweaks (Shader Cache Size & GPU Power Management Mode, Background Apps & Game Bar Presence Writer) and a **Windows Telemetry & Bloat Cleanup** bundle in Max FPS and Chill (DiagTrack, Copilot & Widgets, Game Bar DVR, Start suggestions).
+- **Network:** a crisp expand prompt without a hardcoded tweak count, fully translated boost copy, compact 10 | 20 | 30 | 50 | 100 packet pills, nine distinct IP:Port presets, NextDNS instead of the retired Level3 resolvers, and a cleaner, better-spaced server radar.
+- **Toolbox & Settings:** Toolbox cards span the full width like Boost, and the accent swatches sit in a tight centred 2x4 grid. All themes are kept, including Pure White & Black and Crimson Obsidian.
+- **Resource footprint:** telemetry, ping, process scans and chart repaints pause when their tab is hidden or the window is in the tray; garbage collection and a working-set trim run after startup, tab switches and heavy scans; the stylesheet and icons are cached.
+- **Polish everywhere:** every `?` button is small, aligned and explains only practical effects in all seven languages, with no hover tooltips.
 
 ## Safety model
 
@@ -22,7 +20,7 @@ Two modes, switched by `--preview`:
 - **PREVIEW (read-only):** every mutation (tweaks, profiles, DNS apply/flush, power plans, End Task, priority, cache cleanup, startup autostart, Explorer restart, update-cache clear) raises `SafetyBlock`. Only telemetry, radar, DNS benchmark, scans and health checks run.
 - **LIVE:** each entry point calls `core.safety.require_live()`; admin-only steps report `Requires Admin` honestly instead of failing silently.
 
-`tests/smoke_test.py` exercises both: it forces preview mode to assert every mutation is blocked, then stubs registry/powercfg/sc/PowerShell/memory/state persistence to dry-run **all 19 tweak handlers** plus `apply_gaming_boost`, `apply_profile` and `restore_defaults` in live mode with zero system changes.
+`tests/smoke_test.py` exercises both: it forces preview mode to assert every mutation is blocked, then stubs registry/powercfg/sc/PowerShell/memory/state persistence to dry-run **all 39 tweak handlers** plus `apply_gaming_boost`, `apply_profile` and `restore_defaults` in live mode with zero system changes.
 
 ## Layout
 

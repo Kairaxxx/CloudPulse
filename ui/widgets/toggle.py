@@ -38,7 +38,6 @@ class AnimatedToggle(QWidget):
         self.setFixedSize(self.TRACK_W, self.TRACK_H)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-        self.setToolTip("Switch profile")
         self._anim = QPropertyAnimation(self, b"progress", self)
         self._anim.setDuration(220)
         self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)

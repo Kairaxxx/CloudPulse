@@ -1,7 +1,7 @@
-﻿"""Network Suite (v1.4.0): stability analyzer, Gaming Network Boost,
+﻿"""Network Suite (v2.0): stability analyzer, Gaming Network Boost,
 Smart DNS Optimizer, 1-Click Network Stack Repair, regional/game server
-radar with Ping All / Find Best, IP:Port checker + compact 20-packet
-loss/jitter stress test with a target picker.
+radar with Ping All / Find Best, IP:Port checker + segmented packet
+loss/jitter stress test (10|20|30|50|100) with a target picker.
 
 All probes are read-only. DNS apply / flush / boost / repair are gated
 by core.safety (blocked in --preview).
@@ -46,19 +46,27 @@ from utils.netutils import (
 
 log = logging.getLogger(__name__)
 
-# Smart DNS Optimizer: the eight resolvers (v1.5.0 adds OpenDNS,
-# Level3 and Comodo Secure).
+# Smart DNS Optimizer: the eight resolvers (v2.0 replaces the retired
+# Level3 resolvers with NextDNS).
 _DNS_PROVIDERS = ["Cloudflare", "Google", "Yandex", "Quad9", "AdGuard",
-                  "OpenDNS", "Level3", "Comodo Secure"]
-# One-click IP:Port presets in the custom latency checker (v1.5.0).
+                  "OpenDNS", "NextDNS", "Comodo Secure"]
+# One-click IP:Port presets in the custom latency checker (v2.0 adds the
+# Quad9, NextDNS, OpenDNS and AdGuard resolver endpoints).
 _GAME_PRESETS = [
     ("Valve EU West", "162.254.193.47:27015"),
     ("Valve Stockholm", "146.66.152.12:27015"),
     ("Faceit Frankfurt", "78.46.245.2:27015"),
     ("Cloudflare Anycast", "1.1.1.1:443"),
     ("Google DNS", "8.8.8.8:443"),
+    ("Quad9 DNS", "9.9.9.9:53"),
+    ("NextDNS", "45.90.28.0:53"),
+    ("OpenDNS", "208.67.222.222:443"),
+    ("AdGuard DNS", "94.140.14.14:443"),
 ]
 _DEFAULT_PRESETS = ["1.1.1.1:443", "8.8.8.8:443", "77.88.8.8:443"]
+
+# Compact segmented control: how many packets the stress test sends.
+_STRESS_COUNTS = (10, 20, 30, 50, 100)
 
 _REGION_LABELS = [
     ("all", "All"),
@@ -178,8 +186,8 @@ class ServerRow(QFrame):
         self.spec = spec
         self.setObjectName("cardAlt")
         lay = QHBoxLayout(self)
-        lay.setContentsMargins(10, 4, 10, 4)
-        lay.setSpacing(8)
+        lay.setContentsMargins(12, 6, 12, 6)
+        lay.setSpacing(10)
         col = QVBoxLayout()
         col.setSpacing(0)
         name = QLabel(str(spec.get("name") or spec.get("id")))
@@ -248,6 +256,9 @@ class RadarPage(QWidget):
         self._stress_running = False
         self._stress_cancel = False
         self._stress_state: dict = {"done": 0, "total": 20, "rtts": []}
+        # how many packets the stress test sends (segmented pills, v2.0)
+        self._stress_count = 20
+        self._stress_pills: dict[int, QPushButton] = {}
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -298,10 +309,12 @@ class RadarPage(QWidget):
         i18n.bind(net.title_label, "NETWORK OPTIMIZER & ANTI-LAG")
         net.add_header_right(InfoButton(
             "Network optimizer",
-            "Six real latency optimizations for online games. Press Apply "
-            "Network Boost for the whole preset, or expand the card and "
-            "pick individual tweaks. Everything is recorded, so Restore "
-            "Defaults on the Boost tab puts it back. Locked in --preview.",
+            "Nine real latency optimizations for online games. Press Apply "
+            "Network Boost for the whole preset - it also speeds up "
+            "recovery after packet loss and widens the port pool - or "
+            "expand the card and pick individual tweaks. Everything is "
+            "recorded, so Restore Defaults on the Boost tab puts it back. "
+            "Locked in --preview.",
             "network"))
         self.net_card = net
 
@@ -312,14 +325,17 @@ class RadarPage(QWidget):
         self.btn_gaming_boost.setObjectName("primary")
         self.btn_gaming_boost.clicked.connect(self._run_gaming_boost)
         self.boost_status = QLabel(
-            "One click enables TCP anti-jitter, throttling off, NIC power "
-            "saving off and game QoS (DSCP 46).")
+            "One click accelerates online play: TCP anti-jitter and fast "
+            "ACKs, throttling off, NIC power saving off, faster recovery "
+            "from lost packets and game QoS (DSCP 46).")
         self.boost_status.setObjectName("faint")
         self.boost_status.setWordWrap(True)
         self.boost_status.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-        i18n.bind(self.boost_status, "One click enables TCP anti-jitter, "
-                                     "throttling off, NIC power saving off "
-                                     "and game QoS (DSCP 46).")
+        i18n.bind(self.boost_status, "One click accelerates online play: "
+                                     "TCP anti-jitter and fast ACKs, "
+                                     "throttling off, NIC power saving "
+                                     "off, faster recovery from lost "
+                                     "packets and game QoS (DSCP 46).")
         boost_row.addWidget(self.btn_gaming_boost)
         boost_row.addWidget(self.boost_status, 1)
         net.body.addLayout(boost_row)
@@ -329,15 +345,16 @@ class RadarPage(QWidget):
         self.net_arrow = QPushButton("▸")
         self.net_arrow.setObjectName("flat")
         self.net_arrow.setFixedWidth(34)
-        self.net_arrow.setToolTip(i18n.tr("Show individual network tweaks"))
         self.net_arrow.clicked.connect(self._toggle_net_body)
         self.net_summary = QLabel(
-            "Nine low-latency optimizations - expand to choose.")
+            "Click to expand and configure the network acceleration "
+            "settings.")
         self.net_summary.setObjectName("faint")
         self.net_summary.setWordWrap(True)
         self.net_summary.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-        i18n.bind(self.net_summary, "Nine low-latency optimizations - "
-                                    "expand to choose.")
+        i18n.bind(self.net_summary,
+                  "Click to expand and configure the network acceleration "
+                  "settings.")
         net_head.addWidget(self.net_arrow)
         net_head.addWidget(self.net_summary, 1)
         net.body.addLayout(net_head)
@@ -359,12 +376,14 @@ class RadarPage(QWidget):
         saved_net = self.cfg.get("network.tweaks.enabled")
         if not isinstance(saved_net, list):
             saved_net = ["net_stack", "game_qos", "nic_offload",
-                         "tcp_global", "udp_priority"]
+                         "tcp_global", "udp_priority", "dns_refresh",
+                         "tcp_retry", "port_pool"]
         self.net_toggles: dict[str, AnimatedToggle] = {}
         net_rows = QVBoxLayout()
         net_rows.setSpacing(8)
         for key in ("net_stack", "game_qos", "socket_tuning", "nic_offload",
-                    "tcp_global", "udp_priority"):
+                    "tcp_global", "udp_priority", "dns_refresh", "tcp_retry",
+                    "port_pool"):
             row = NetTweakRow(profiles.TWEAKS[key], key in saved_net,
                               self._on_net_toggle)
             net_rows.addWidget(row)
@@ -389,16 +408,18 @@ class RadarPage(QWidget):
         self.net_body.setVisible(False)
         layout.addWidget(net)
         self._net_keys = ("net_stack", "game_qos", "socket_tuning",
-                          "nic_offload", "tcp_global", "udp_priority")
+                          "nic_offload", "tcp_global", "udp_priority",
+                          "dns_refresh", "tcp_retry", "port_pool")
 
-        # ---- Stability analyzer + 20-packet stress test --------------- #
+        # ---- Stability analyzer + packet stress test ------------------ #
         stab = SectionCard("CONNECTION STABILITY & PACKET LOSS ANALYZER")
         i18n.bind(stab.title_label, "CONNECTION STABILITY & PACKET LOSS ANALYZER")
         stab.add_header_right(InfoButton(
             "Connection stability",
-            "Shows live ping, jitter and packet loss for your current target. "
-            "The 20-packet stress test sends 20 quick pings to reveal loss "
-            "spikes that a single ping misses. It is read-only.",
+            "Shows live ping, jitter and packet loss for your current "
+            "target. The packet stress test sends 10, 20, 30, 50 or 100 "
+            "quick pings to reveal loss spikes that a single ping misses. "
+            "It is read-only.",
             "safe"))
         self.stab_card = stab
         top = QHBoxLayout()
@@ -432,18 +453,31 @@ class RadarPage(QWidget):
             series=[("ping", "Ping"), ("jitter", "Jitter")])
         stab.body.addWidget(self.graph_stab)
 
+        # ---- packet count pills + target picker (v2.0) --------------- #
+        count_row = QHBoxLayout()
+        count_row.setSpacing(6)
+        for _count in _STRESS_COUNTS:
+            pill = QPushButton(str(_count))
+            pill.setCheckable(True)
+            # never narrower than the button's own text hint (v2.0.1 fix)
+            pill.setMinimumWidth(52)
+            pill.clicked.connect(
+                lambda _=False, c=_count: self._set_stress_count(c))
+            self._stress_pills[_count] = pill
+            count_row.addWidget(pill)
+        count_row.addStretch(1)
+        stab.body.addLayout(count_row)
+
         stress_row = QHBoxLayout()
         stress_row.setSpacing(10)
         self.btn_stress = QPushButton(
-            "  " + i18n.tr("20-Packet Loss Stress Test") + "  ")
+            "  " + i18n.tr("Packet Loss Stress Test") + "  ")
         self.btn_stress.setObjectName("ghost")
         self.btn_stress.clicked.connect(self._run_stress)
         # v1.4.0: compact target picker - current target, a region, or a
         # custom IP:Port typed into the checker below.
         self.stress_combo = _NoWheelCombo()
         self.stress_combo.setMinimumWidth(210)
-        self.stress_combo.setToolTip(i18n.tr(
-            "Where the 20-packet loss/jitter check is sent."))
         self._reload_stress_targets()
         self.stress_bar = ValueBar(8)
         self.stress_status = QLabel("")
@@ -455,6 +489,7 @@ class RadarPage(QWidget):
         stress_row.addWidget(self.stress_bar, 1)
         stress_row.addWidget(self.stress_status, 1)
         stab.body.addLayout(stress_row)
+        self._set_stress_count(self._stress_count)
         layout.addWidget(stab)
 
         # ---- Regional / game server radar ----------------------------- #
@@ -501,8 +536,8 @@ class RadarPage(QWidget):
         radar.body.addLayout(controls)
         self.server_host = QWidget()
         self.server_layout = QVBoxLayout(self.server_host)
-        self.server_layout.setContentsMargins(0, 0, 0, 0)
-        self.server_layout.setSpacing(4)
+        self.server_layout.setContentsMargins(0, 2, 0, 2)
+        self.server_layout.setSpacing(7)
         radar.body.addWidget(self.server_host)
         self.server_rows: dict[str, ServerRow] = {}
         self._server_widgets: dict[str, tuple[QWidget, str]] = {}
@@ -632,8 +667,6 @@ class RadarPage(QWidget):
         preset_row.setSpacing(8)
         self.preset_combo = _NoWheelCombo()
         self.preset_combo.setMinimumWidth(230)
-        self.preset_combo.setToolTip(i18n.tr(
-            "Quick IP:Port presets for popular game and DNS servers."))
         self.preset_combo.currentIndexChanged.connect(self._apply_preset)
         self.btn_save_preset = QPushButton(i18n.tr("Save preset"))
         self.btn_save_preset.setObjectName("ghost")
@@ -699,8 +732,8 @@ class RadarPage(QWidget):
         self.btn_gaming_boost.setEnabled(False)
         self.btn_gaming_boost.setText("  Applying…  ")
         self.boost_status.setText(
-            "TCP anti-jitter, throttling off, NIC power saving off, "
-            "DSCP 46 QoS for your games…")
+            "Accelerating: TCP anti-jitter, throttling off, NIC power "
+            "saving off, DSCP 46 QoS, fast recovery, wide port pool…")
         worker = dialogs.JobWorker(
             lambda: profiles.apply_gaming_boost(self.cfg), self)
         worker.done.connect(self._on_boost_done)
@@ -717,8 +750,10 @@ class RadarPage(QWidget):
             if "blocked" in result:
                 dialogs.preview_info(self, "Gaming Network Boost")
                 self.boost_status.setText(
-                    "One click enables TCP anti-jitter, throttling off, "
-                    "NIC power saving off and game QoS (DSCP 46).")
+                    "One click accelerates online play: TCP anti-jitter "
+                    "and fast ACKs, throttling off, NIC power saving off, "
+                    "faster recovery from lost packets and game QoS "
+                    "(DSCP 46).")
                 return
             self.boost_status.setText(
                 f"Boost failed: {result.get('error', 'unknown error')}")
@@ -808,7 +843,7 @@ class RadarPage(QWidget):
 
     # ---- stress target picker ------------------------------------------ #
     def _reload_stress_targets(self) -> None:
-        """Fill the 20-packet test combo: current target, regions, custom."""
+        """Fill the stress-test target combo: regions, servers, custom."""
         combo = getattr(self, "stress_combo", None)
         if combo is None:
             return
@@ -895,7 +930,20 @@ class RadarPage(QWidget):
             "jitter": jitter_series[-len(ping_series):],
         })
 
-    # ---- 20-packet stress test --------------------------------------- #
+    # ---- packet stress test ------------------------------------------- #
+    def _set_stress_count(self, count: int) -> None:
+        """Select how many packets the stress test sends (pills)."""
+        count = int(count)
+        if self._stress_running or count not in _STRESS_COUNTS:
+            return
+        self._stress_count = count
+        for value, btn in self._stress_pills.items():
+            active = value == count
+            btn.setChecked(active)
+            btn.setObjectName("primary" if active else "ghost")
+            btn.style().unpolish(btn)
+            btn.style().polish(btn)
+
     def _run_stress(self) -> None:
         if self._stress_running:
             self._stress_cancel = True
@@ -904,11 +952,12 @@ class RadarPage(QWidget):
         host_spec = self._stress_target()
         host, _, port_s = host_spec.partition(":")
         port = int(port_s) if port_s.isdigit() else None
+        count = int(self._stress_count)
         self._stress_running = True
         self._stress_cancel = False
-        self._stress_state = {"done": 0, "total": 20, "rtts": []}
+        self._stress_state = {"done": 0, "total": count, "rtts": []}
         self.btn_stress.setText("  " + i18n.tr("Stop stress test") + "  ")
-        self.stress_status.setText(f"20 pings to {host_spec}…")
+        self.stress_status.setText(f"{count} pings to {host_spec}…")
         self.stress_bar.set_color(theme.accent())
         self.stress_bar.animate_to(0, 120)
         self._stress_timer.start()
@@ -923,11 +972,11 @@ class RadarPage(QWidget):
             if port is not None:
                 from utils.netutils import tcp_ping_stress
                 return tcp_ping_stress(
-                    host, port, count=20, timeout_ms=800,
+                    host, port, count=count, timeout_ms=800,
                     progress=progress,
                     cancelled=lambda: self._stress_cancel)
             return ping_stress(
-                host, count=20, timeout_ms=800, progress=progress,
+                host, count=count, timeout_ms=800, progress=progress,
                 cancelled=lambda: self._stress_cancel)
 
         worker = dialogs.JobWorker(work, self)
@@ -953,7 +1002,7 @@ class RadarPage(QWidget):
         self._stress_running = False
         self._stress_timer.stop()
         self.btn_stress.setText(
-            "  " + i18n.tr("20-Packet Loss Stress Test") + "  ")
+            "  " + i18n.tr("Packet Loss Stress Test") + "  ")
         if not isinstance(result, dict) or "error" in result:
             self.stress_status.setText(
                 f"stress test failed: {result.get('error') if isinstance(result, dict) else result}")
@@ -1155,14 +1204,22 @@ class RadarPage(QWidget):
         self.preset_combo.blockSignals(True)
         self.preset_combo.clear()
         # named game / DNS presets first, then the plain defaults, then
-        # anything the user saved
+        # anything the user saved - every IP:Port appears exactly once
+        seen: set[str] = set()
         for name, target in _GAME_PRESETS:
+            if target in seen:
+                continue
+            seen.add(target)
             self.preset_combo.addItem(f"{name}  ·  {target}", target)
         for text in _DEFAULT_PRESETS:
+            if text in seen:
+                continue
+            seen.add(text)
             self.preset_combo.addItem(text, text)
         for item in (self.cfg.get("radar.custom") or []):
             text = str(item)
-            if text and self.preset_combo.findData(text) < 0:
+            if text and text not in seen:
+                seen.add(text)
                 self.preset_combo.addItem(text, text)
         self.preset_combo.blockSignals(False)
 

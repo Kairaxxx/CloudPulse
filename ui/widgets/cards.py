@@ -162,8 +162,7 @@ class SectionCard(QFrame):
         super().__init__(parent)
         self.setObjectName("card")
         self._layout = QVBoxLayout(self)
-        self._layout.setContentsMargins(18, 15, 18, 16)
-        self._layout.setSpacing(10)
+        self._apply_density()
 
         self.title_label: QLabel | None = None
         if title:
@@ -176,6 +175,19 @@ class SectionCard(QFrame):
             header.addWidget(label, stretch=1)
             header.addStretch(0)
             self._layout.addLayout(header)
+
+    def _apply_density(self) -> None:
+        """Comfortable (default) vs compact card padding — v2.0."""
+        if theme.is_compact():
+            self._layout.setContentsMargins(14, 11, 14, 12)
+            self._layout.setSpacing(7)
+        else:
+            self._layout.setContentsMargins(18, 15, 18, 16)
+            self._layout.setSpacing(10)
+
+    def refresh_theme(self) -> None:
+        self._apply_density()
+        self.update()
 
     @property
     def body(self) -> QVBoxLayout:
@@ -325,7 +337,6 @@ class CulpritRow(QWidget):
     def set_row(self, name: str, value_text: str, pct: float,
                 tone: str | None = "accent") -> None:
         self.name_label.setText(name)
-        self.name_label.setToolTip(name)
         self.value_label.setText(value_text)
         self.bar.set_color(tone_color(tone))
         self.bar.animate_to(pct)

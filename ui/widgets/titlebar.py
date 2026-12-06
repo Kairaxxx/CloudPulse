@@ -1,8 +1,10 @@
-"""Frameless window chrome: titlebar with integrated pill tabs (v1.4.0).
+"""Frameless window chrome: titlebar with integrated pill tabs (v2.0).
 
 Layout:  logo · [preview] · **pill tabs** · stretch · gear · minimise /
-maximise / close.  Mini Mode was removed in v1.3.0; the window keeps a
-comfortable 980×660 default size.
+maximise / close.  v2.0 navigation: seven pills (Boost / Monitor /
+Network / Games / Health / Toolbox / Updates) plus Settings behind the
+gear icon.  Mini Mode was removed in v1.3.0; the window keeps a
+comfortable 980x660 default size.
 """
 
 from __future__ import annotations
@@ -13,7 +15,6 @@ from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QWidget
 
 from ui import icons, theme
 from ui.widgets.tabbar import TabBar, TabButton
-from utils import i18n
 
 
 class TitleBarButton(QWidget):
@@ -102,7 +103,6 @@ class GearButton(QWidget):
         self._active = False
         self.setFixedSize(28, 28)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setToolTip("Settings")
 
     def set_active(self, active: bool) -> None:
         self._active = active
@@ -213,10 +213,6 @@ class TitleBar(QFrame):
         if preview:
             pill = QLabel(" PREVIEW ")
             pill.setObjectName("pillWarn")
-            pill.setToolTip(
-                "Read-only preview mode — every system tweak is locked")
-            i18n.bind(pill, "Read-only preview mode — every system tweak "
-                            "is locked", "toolTip")
             pill.setStyleSheet(
                 "background: rgba(226,169,59,26); color: #E2A93B; "
                 "border: 1px solid rgba(226,169,59,70); border-radius: 9px; "
@@ -244,7 +240,6 @@ class TitleBar(QFrame):
         layout.addStretch(1)
 
         self.gear_btn = GearButton()
-        i18n.bind(self.gear_btn, "Settings", "toolTip")
         self.gear_btn.clicked.connect(self.settings_clicked.emit)
         layout.addWidget(self.gear_btn)
         layout.addSpacing(6)
@@ -264,6 +259,11 @@ class TitleBar(QFrame):
     def set_active(self, index: int, animate: bool = True) -> None:
         if self.tabbar is not None:
             self.tabbar.set_active(index, animate=animate)
+
+    def clear_active(self, animate: bool = True) -> None:
+        """No tab pill stays highlighted (Settings page is open)."""
+        if self.tabbar is not None:
+            self.tabbar.clear_active(animate=animate)
 
     def set_settings_active(self, active: bool) -> None:
         self.gear_btn.set_active(bool(active))

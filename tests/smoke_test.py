@@ -57,7 +57,8 @@ def main() -> int:
         "ui.theme", "ui.main_window", "ui.pages.toolbox_page",
         "ui.pages.updates_page", "ui.pages.radar_page",
         "ui.pages.telemetry_page", "ui.pages.dashboard",
-        "ui.pages.settings_page", "ui.widgets.info",
+        "ui.pages.settings_page", "ui.pages.games_page",
+        "ui.pages.drivers_page", "ui.widgets.info",
     ):
         check(module, lambda m=module: __import__(m))
 
@@ -170,7 +171,8 @@ def main() -> int:
     def i18n_roundtrip() -> None:
         from utils import i18n
         assert i18n.DEFAULT_LANGUAGE == "ru"
-        assert set(i18n.LANGUAGES) == {"ru", "en", "de", "fr", "es", "zh"}
+        assert set(i18n.LANGUAGES) == {"ru", "en", "de", "fr", "es", "zh",
+                                       "ko"}
         assert i18n.tr("Boost") == "Буст"
         # v1.4.0 pill + bundle strings are localised
         assert i18n.tr("Applied ✓") == "Применено ✓"
@@ -182,13 +184,22 @@ def main() -> int:
         assert i18n.tr("NETWORK & PING TWEAKS") == "СЕТЕВЫЕ ТВИКИ И ПИНГ"
         assert i18n.tr("CPU & Scheduler Max Performance") == \
             "Максимум CPU и планировщика"
-        # every language covers every Russian key (no English leftovers)
+        # v2.0: every language covers every Russian key (no English left)
         ru_keys = set(i18n.TRANSLATIONS["ru"])
         for code in ("de", "fr", "es", "zh"):
             missing = ru_keys - set(i18n.TRANSLATIONS[code])
             assert not missing, (code, sorted(missing)[:5])
+        for code in ("de", "fr", "es", "zh", "ko"):
             assert all(str(v).strip()
                        for v in i18n.TRANSLATIONS[code].values()), code
+        # Korean covers every string the app can actually show
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "i18n_audit_smoke", ROOT / "tests" / "i18n_audit.py")
+        audit = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(audit)
+        missing = audit.all_source_keys() - set(i18n.TRANSLATIONS["ko"])
+        assert not missing, sorted(missing)[:5]
         assert i18n.set_language("de") and i18n.tr("Monitor") == "Monitor"
         assert i18n.tr("Applied ✓") == "Angewendet ✓"
         assert i18n.set_language("fr") and i18n.tr("Boost") == "Boost"
@@ -197,10 +208,12 @@ def main() -> int:
         assert i18n.tr("Apply Profile") == "Aplicar perfil"
         assert i18n.set_language("zh") and i18n.tr("Monitor") == "监控"
         assert i18n.tr("Apply Profile") == "应用配置"
+        assert i18n.set_language("ko") and i18n.tr("Monitor") == "모니터"
+        assert i18n.tr("Apply Profile") == "프로필 적용"
         assert i18n.set_language("en") and i18n.tr("Boost") == "Boost"
         assert i18n.set_language("ru") and i18n.tr("Settings") == "Настройки"
         assert not i18n.set_language("xx")
-    check("6 languages (ru/en/de/fr/es/zh) complete + live engine",
+    check("7 languages (ru/en/de/fr/es/zh/ko) complete + live engine",
           i18n_roundtrip)
 
     print("== widgets ==")
@@ -237,7 +250,8 @@ def main() -> int:
         pm = icons.app_pixmap(20)
         assert not pm.isNull() and pm.width() > 0
         # every tab glyph has a real drawer (no fallback dot)
-        for kind in ("dashboard", "telemetry", "globe", "wrench", "sparkle"):
+        for kind in ("dashboard", "telemetry", "globe", "gamepad", "drivers",
+                     "wrench", "sparkle"):
             assert kind in icons._DRAWERS, kind
             assert not icons.icon(kind, 15, "#8B5CF6").isNull(), kind
     check("cloud icon assets (16-256) + tab glyphs", cloud_icon)
@@ -268,16 +282,17 @@ def main() -> int:
     check("SplineGraph throughput", lambda: SplineGraph(
         history=30, suffix=" Mbps", series=[("down", "Down"), ("up", "Up")]))
     check("TitleBar with tabs", lambda: TitleBar(
-        "CloudPulse", "1.5.2", True,
+        "CloudPulse", "2.0.0", True,
         tabs=[("Boost", "dashboard"), ("Monitor", "telemetry")]))
 
     print("== theme system ==")
 
     def theme_roundtrip() -> None:
         names = theme.theme_names()
-        assert len(names) == 8, names
+        assert len(names) == 10, names
         for required in ("obsidian", "monochrome", "midnight", "crimson",
-                         "emerald", "paper", "amethyst", "crimson_obsidian"):
+                         "emerald", "amethyst", "solar", "amber_graphite",
+                         "paper", "crimson_obsidian"):
             assert required in names, required
         for name in names:
             assert theme.set_theme(name)
@@ -285,15 +300,15 @@ def main() -> int:
             assert theme.BG in qss and theme.accent() in qss
         assert theme.set_theme("obsidian")
         app.setStyleSheet(theme.build_stylesheet())
-    check("7 palettes incl. Pure White & Black + Amethyst Night",
-          theme_roundtrip)
+    check("10 palettes incl. Solar Black & Gold, Amber Graphite, "
+          "Pure White & Black, Crimson Obsidian", theme_roundtrip)
 
     print("== main window ==")
     window = None
 
     def build_window() -> None:
         nonlocal window
-        window = MainWindow(cfg, preview=True, version="1.5.2")
+        window = MainWindow(cfg, preview=True, version="2.0.0")
     check("MainWindow build", build_window)
     if window is None:
         return 1
@@ -304,20 +319,22 @@ def main() -> int:
         assert window.size().width() == 980, window.size()
         assert window.size().height() == 660, window.size()
         assert window.titlebar.tabbar is not None
-        assert len(window.titlebar.tabbar._buttons) == 5
-        assert window.stack.count() == 6
+        assert len(window.titlebar.tabbar._buttons) == 7
+        assert window.stack.count() == 8
         labels = [b.label for b in window.titlebar.tabbar._buttons]
-        assert labels == ["Буст", "Монитор", "Сеть", "Инструменты",
-                          "Обновления"], labels
+        assert labels == ["Буст", "Монитор", "Сеть", "Игры", "Драйверы",
+                          "Инструменты", "Обновления"], labels
         assert window.titlebar.gear_btn is not None
         assert not hasattr(window.titlebar, "mini_btn")
         assert not hasattr(window, "set_mini")
-        assert str(cfg.get("app.version", "")) == "1.5.2"
-        # v1.5.0: every tab has its own glyph (globe / wrench / sparkle)
-        from ui.main_window import TABS
+        assert str(cfg.get("app.version", "")) == "2.0.0"
+        # v2.0: seven tabs, each with its own glyph
+        from ui.main_window import SETTINGS_INDEX, TABS
         assert [kind for _label, kind in TABS] == [
-            "dashboard", "telemetry", "globe", "wrench", "sparkle"]
-    check("980x660 shell, 5 pill tabs + tab glyphs, gear, no Mini, v1.5.0",
+            "dashboard", "telemetry", "globe", "gamepad", "drivers",
+            "wrench", "sparkle"]
+        assert SETTINGS_INDEX == len(TABS)
+    check("980x660 shell, 7 pill tabs + tab glyphs, gear, no Mini, v2.0",
           shell_layout)
 
     sample = {
@@ -349,24 +366,28 @@ def main() -> int:
     def boost_page() -> None:
         from core import profiles
         page = window.dashboard
-        assert len(profiles.TWEAKS) == 34, len(profiles.TWEAKS)
+        assert len(profiles.TWEAKS) == 39, len(profiles.TWEAKS)
         assert set(page._profile_chips) == set(profiles.PROFILES)
         # v1.5.0 Part 2: the redundant Custom profile is gone - 3 remain
         assert profiles.PROFILE_ORDER == ["max_fps", "low_latency", "chill"]
         assert "custom" not in profiles.PROFILES
-        # v1.5.0: network tweaks left Boost entirely
+        # v2.0: every network / ping tweak lives on the Network tab
         for key in profiles.PROFILE_SECTIONS:
             reachable = profiles.profile_section_keys(key)
-            assert "net_stack" not in reachable, key
-            assert "game_qos" not in reachable, key
-            assert "socket_tuning" not in reachable, key
+            for net in ("net_stack", "game_qos", "socket_tuning",
+                        "nic_offload", "tcp_global", "udp_priority",
+                        "tcp_retry", "port_pool"):
+                assert net not in reachable, (key, net)
         # profile-specific sections: ONLY the active profile's are rendered
         expected = {
-            "max_fps": ("cpu_sched", "gpu_frame", "bloat_clean", "mem_cache"),
+            "max_fps": ("cpu_sched", "gpu_frame", "bloat_clean", "mem_cache",
+                        "stream_headroom", "storage_streaming",
+                        "telemetry_bloat"),
             "low_latency": ("input_usb", "timer_mmcss", "dwm_full",
-                            "kernel_latency"),
+                            "kernel_latency", "display_latency"),
             "chill": ("quiet_power", "update_telemetry", "standby_trim",
-                      "quiet_comfort"),
+                      "quiet_comfort", "thermal_quiet", "focus_quiet",
+                      "telemetry_bloat"),
         }
         assert dict(profiles.PROFILE_SECTIONS) == expected
         for key, sections in expected.items():
@@ -383,7 +404,9 @@ def main() -> int:
                    for card in page._bundle_cards.values())
         expected_rows = set(profiles.profile_section_keys("max_fps"))
         assert set(rows) == expected_rows, set(rows)
-        assert set(profiles.PROFILES["max_fps"].default_enabled) == expected_rows
+        # every default-enabled tweak is reachable from its section
+        assert set(profiles.PROFILES["max_fps"].default_enabled) <= \
+            expected_rows
         # profile chip selection syncs every toggle
         enabled = set(profiles.profile_enabled("max_fps", cfg))
         for key, row in rows.items():
@@ -411,11 +434,16 @@ def main() -> int:
         # Apply/Restore stay gated in preview
         assert not page.btn_apply.isEnabled()
         assert not page.btn_restore.isEnabled()
-    check("boost: profile-specific sections + 19 tweaks + gated Apply",
+    check("boost: profile-specific sections + 39 tweaks + gated Apply",
           boost_page)
 
     def monitor_page() -> None:
         page = window.telemetry_page
+        # v2.0: samples are only rendered on the visible page
+        window.switch_page(1)
+        app.processEvents()
+        window._on_sample(sample)
+        app.processEvents()
         assert not hasattr(page, "table"), "QTableWidget should be removed"
         assert not hasattr(page, "card_cpu")
         assert not hasattr(page, "card_gpu")
@@ -498,13 +526,23 @@ def main() -> int:
         assert hasattr(page, "stress_combo")
         assert page.stress_combo.count() >= 3, page.stress_combo.count()
         assert page._stress_target(), "stress target must resolve"
+        # v2.0: compact packet-count pills (10 | 20 | 30 | 50 | 100)
+        from ui.pages.radar_page import _STRESS_COUNTS
+        assert _STRESS_COUNTS == (10, 20, 30, 50, 100)
+        assert set(page._stress_pills) == set(_STRESS_COUNTS)
+        page._set_stress_count(50)
+        assert page._stress_count == 50
+        page._set_stress_count(20)
+        assert page._stress_count == 20
         assert page.admin_banner is not None
         # v1.5.0: network/ping tweaks moved here from Boost
         assert hasattr(page, "net_card")
         assert hasattr(page, "btn_net_apply")
         assert set(page.net_toggles) == {"net_stack", "game_qos",
                                          "socket_tuning", "nic_offload",
-                                         "tcp_global", "udp_priority"}
+                                         "tcp_global", "udp_priority",
+                                         "dns_refresh", "tcp_retry",
+                                         "port_pool"}
         # the unified card starts collapsed - the arrow opens the tweaks
         assert page._net_expanded is False
         assert page.net_body.isHidden()
@@ -529,11 +567,11 @@ def main() -> int:
         assert visible and all(
             page._server_widgets[sid][1] == "europe" for sid in visible)
         page._set_region("all")
-        # smart DNS optimizer: eight providers incl. the v1.5.0 additions
+        # smart DNS optimizer: eight providers, NextDNS replaced Level3
         assert hasattr(page, "dns_rows")
         assert set(page.dns_rows) == {"Cloudflare", "Google", "Yandex",
                                       "Quad9", "AdGuard", "OpenDNS",
-                                      "Level3", "Comodo Secure"}, \
+                                      "NextDNS", "Comodo Secure"}, \
             set(page.dns_rows)
         assert hasattr(page, "btn_dns_apply")
         assert hasattr(page, "host_input")
@@ -542,17 +580,22 @@ def main() -> int:
         assert hasattr(page, "btn_best")
         assert hasattr(page, "stab_card")
         assert len(page.server_rows) >= 33, len(page.server_rows)
-        for sid in ("moscow", "vvo", "ala", "sam", "rov", "krd", "kzn",
-                    "hel", "lon", "par", "mad", "vie", "ist", "dxb", "tpe",
-                    "syd", "nyc", "ash", "dal", "lax", "chi"):
+        for sid in ("moscow", "vvo", "ala", "rov", "krd", "kzn",
+                    "nng", "min", "hel", "lon", "par", "mad", "vie", "ist",
+                    "dxb", "tpe", "syd", "nyc", "ash", "dal", "lax", "chi"):
             assert sid in page.server_rows, sid
-        # 5 one-click IP:Port game/DNS presets ride in the same combo
+        # v2.0: Khabarovsk and Samara were dropped from the radar
+        assert "khv" not in page.server_rows
+        assert "sam" not in page.server_rows
+        # 9 one-click IP:Port game/DNS presets ride in the same combo
         datas = [page.preset_combo.itemData(i)
                  for i in range(page.preset_combo.count())]
         for target in ("162.254.193.47:27015", "146.66.152.12:27015",
-                       "78.46.245.2:27015", "1.1.1.1:443", "8.8.8.8:443"):
+                       "78.46.245.2:27015", "1.1.1.1:443", "8.8.8.8:443",
+                       "9.9.9.9:53", "45.90.28.0:53", "208.67.222.222:443",
+                       "94.140.14.14:443"):
             assert target in datas, target
-        assert page.preset_combo.count() >= 3
+        assert len(datas) == len(set(datas)), "duplicate IP:Port presets"
         page._on_dns_done([
             {"provider": "Cloudflare", "server": "1.1.1.1", "avg": 11.0,
              "min": 10.0, "loss": 0.0},
@@ -575,6 +618,61 @@ def main() -> int:
     check("network: boost + smart DNS + stack repair + stress targets",
           network_page)
 
+    def games_drivers_pages() -> None:
+        from PyQt6.QtWidgets import QLabel
+
+        # Games is an honest Coming Soon teaser - no scanner, no timers
+        games = window.games_page
+        assert hasattr(games, "sub_label")
+        assert not hasattr(games, "_poll"), "the game scanner must be gone"
+        texts = [lab.text() for lab in games.findChildren(QLabel)]
+        assert any("COMING SOON" in t or "СКОРО" in t for t in texts), texts
+        # Drivers hub: category pills, model box, auto-fill + find buttons
+        drivers = window.drivers_page
+        for attr in ("model_input", "btn_autofill", "btn_find", "status",
+                     "_category_buttons"):
+            assert hasattr(drivers, attr), attr
+        assert set(drivers._category_buttons) == {"gpu", "mb", "cpu",
+                                                 "audio_lan"}
+        assert drivers._category == "gpu"
+        drivers._set_category("mb")
+        assert drivers._category == "mb"
+        assert drivers._category_buttons["mb"].isChecked()
+        drivers._set_category("gpu")
+        # official URLs are chosen from the category + typed model
+        from ui.pages.drivers_page import PORTALS, PRESETS, driver_url
+        assert "nvidia.com" in driver_url("gpu", "RTX 5060")
+        assert "amd.com" in driver_url("gpu", "Radeon RX 7800")
+        assert "amd.com" in driver_url("cpu", "Ryzen 5 5600X")
+        assert "intel.com" in driver_url("cpu", "Core i5-13600K")
+        assert "msi.com" in driver_url("mb", "B550 Tomahawk")
+        assert "asus.com" in driver_url("mb", "ROG STRIX B650")
+        assert "gigabyte.com" in driver_url("mb", "AORUS Elite")
+        assert "asrock.com" in driver_url("mb", "ASRock B450")
+        assert "realtek.com" in driver_url("audio_lan", "Realtek ALC897")
+        assert "logitechg.com" in driver_url("gpu", "Logitech G502")
+        assert "razer.com" in driver_url("audio_lan", "Razer Kraken")
+        assert "hyperx.com" in driver_url("audio_lan", "HyperX Cloud II")
+        # unknown models fall back to the category's official hub
+        assert driver_url("gpu", "mystery card") == driver_url("gpu", "")
+        # v2.0: every official vendor portal is present
+        urls = dict(PORTALS)
+        assert len(PORTALS) == 11, len(PORTALS)
+        for label in ("NVIDIA Drivers", "AMD Adrenalin",
+                      "Intel Driver & Support", "Realtek", "ASUS", "MSI",
+                      "Gigabyte", "ASRock", "Logitech G HUB",
+                      "Razer Synapse", "HyperX"):
+            assert label in urls, label
+            assert urls[label].startswith("https://"), urls[label]
+        # v2.0: one-click model presets fill the box and pick a category
+        assert len(PRESETS) == 5, len(PRESETS)
+        assert set(drivers._preset_buttons) == {p[0] for p in PRESETS}
+        for _label, cat, model in PRESETS:
+            assert cat in {"gpu", "mb", "cpu", "audio_lan"}
+            assert driver_url(cat, model).startswith("https://")
+    check("games Coming Soon + drivers hub (categories, auto-fill, URLs)",
+          games_drivers_pages)
+
     def toolbox_page() -> None:
         page = window.toolbox_page
         # v1.5.0 Part 2: startup manager + power countdown are gone
@@ -590,9 +688,11 @@ def main() -> int:
         assert hasattr(page, "repair_card")
         assert hasattr(page, "health_output")
         assert hasattr(page, "clean_parts")
-        # 6 cache targets incl. browser + update logs
+        # 7 cache targets incl. browser + update logs + crash dumps
         assert set(page.clean_rows) == {"temp", "dx_cache", "gpucache",
-                                        "webcache", "update_logs", "recycle"}
+                                        "webcache", "update_logs", "recycle",
+                                        "crash_logs"}
+        assert hasattr(page, "btn_time_sync")
         # power plan switcher card
         assert hasattr(page, "plan_card")
         assert set(page._plan_buttons) == {"balanced", "high", "ultimate"}
@@ -612,26 +712,26 @@ def main() -> int:
             "Reset Windows Audio Service"]
         assert page.admin_banner is not None
         assert not page.admin_banner.isVisible()
-    check("toolbox: no startup/timer/specs, 6 caches, plans + RAM + repairs",
+    check("toolbox: no startup/timer/specs, 7 caches, plans + RAM + repairs",
           toolbox_page)
 
     def updates_page() -> None:
-        window.switch_page(4)
+        window.switch_page(6)
         txt = window.updates_page.status_label.text()
-        assert "1.5.2" in txt, txt
+        assert "2.0.0" in txt, txt
         blocks = window.updates_page.release_blocks
-        assert len(blocks) == 9, len(blocks)
-        versions = ["v1.5.2", "v1.5.1", "v1.5.0", "v1.4.0", "v1.3.0",
-                    "v1.2.1", "v1.2.0", "v1.1.2", "v1.0.0"]
+        assert len(blocks) == 10, len(blocks)
+        versions = ["v2.0.0", "v1.5.2", "v1.5.1", "v1.5.0", "v1.4.0",
+                    "v1.3.0", "v1.2.1", "v1.2.0", "v1.1.2", "v1.0.0"]
         from ui.pages.updates_page import RELEASE_NOTES
         assert [r["version"] for r in RELEASE_NOTES] == versions
         assert all(r["date"] for r in RELEASE_NOTES)
         # badges + categorised tags on every entry
         assert RELEASE_NOTES[0]["badges"] == ["LATEST"]
-        assert RELEASE_NOTES[1]["badges"] == ["FIX"]
-        assert RELEASE_NOTES[2]["badges"] == ["PUBLIC"]
-        assert RELEASE_NOTES[0]["date"] == "05.12.2026"
-        assert RELEASE_NOTES[5]["badges"] == ["FIX"]
+        assert RELEASE_NOTES[2]["badges"] == ["FIX"]
+        assert RELEASE_NOTES[3]["badges"] == ["PUBLIC"]
+        assert RELEASE_NOTES[0]["date"] == "06.12.2026"
+        assert RELEASE_NOTES[6]["badges"] == ["FIX"]
         for rel in RELEASE_NOTES:
             assert rel["title"]
             for item in rel["items"]:
@@ -639,15 +739,28 @@ def main() -> int:
                 assert item["tag"] in ("NEW", "IMPROVED", "FIXED",
                                        "REMOVED"), item
                 assert item["text"], item
-        # v1.5.2 covers the new theme, libraries, tools and fixes
+        # the v2.0.0 entry is long-form: every v2 area is listed separately
+        assert len(RELEASE_NOTES[0]["items"]) >= 30, \
+            len(RELEASE_NOTES[0]["items"])
         joined = " ".join(i["text"] for i in RELEASE_NOTES[0]["items"])
+        for needle in ("Drivers tab", "Coming Soon", "Korean", "DiagTrack",
+                       "Solar Black & Gold", "Amber Graphite",
+                       "Vibrant Pink", "Window & Closing",
+                       "Fast TCP Recovery", "Wide Ephemeral Port Pool",
+                       "OpenDNS", "AdGuard", "Nizhny Novgorod", "Minsk",
+                       "Forest Slate", "hover tooltip", "Deep CPU & RAM",
+                       "Toolbox cards", "Khabarovsk", "Samara",
+                       "accent swatches"):
+            assert needle in joined, needle
+        # v1.5.2 covers the new theme, libraries, tools and fixes
+        joined = " ".join(i["text"] for i in RELEASE_NOTES[1]["items"])
         for needle in ("Crimson Obsidian", "MSI interrupts",
                        "Quiet Background", "Multi-Plane Overlay",
                        "Icon & Thumbnail", "PerfOS_Processor", "nvml.dll",
                        "mouse wheel", "scroll-to-top", "Sound and Display"):
             assert needle in joined, needle
         # the v1.5.0 public release still lists its highlights
-        joined = " ".join(i["text"] for i in RELEASE_NOTES[2]["items"])
+        joined = " ".join(i["text"] for i in RELEASE_NOTES[3]["items"])
         for needle in ("six languages", "sections of the selected profile",
                        "Network Optimizer", "RAM optimizer"):
             assert needle in joined, needle
@@ -676,7 +789,7 @@ def main() -> int:
         assert i18n.tr("LATEST") in chip_texts, chip_texts
         window.updates_page._check_updates()
         window.switch_page(0)
-    check("updates: v1.5.2 latest + sorted tags + 6-language history",
+    check("updates: v2.0.0 latest + sorted tags + 6-language history",
           updates_page)
 
     def live_dry_run() -> None:
@@ -845,7 +958,7 @@ def main() -> int:
         try:
             # ---- every tweak handler really runs (as a normal user) ---- #
             for key, spec in profiles.TWEAKS.items():
-                report = profiles.apply_tweak(key, cfg)
+                report = profiles.apply_tweak(key, cfg, profile_key="max_fps")
                 assert len(report.results) >= 1, f"{key}: no results"
                 if spec.requires_admin:
                     assert any(r.needs_admin for r in report.results), (
@@ -912,27 +1025,29 @@ def main() -> int:
             uninstall()
             _SYNTHETIC["value"] = {}
             store_calls.clear()
-    check("live dry-run: all 18 tweaks + boost + profile + restore",
+    check("live dry-run: all 39 tweaks + boost + profile + restore",
           live_dry_run)
 
     def settings_page() -> None:
         page = window.settings_page
         assert set(page._language_buttons) == {"ru", "en", "de", "fr",
-                                               "es", "zh"}
-        # v1.5.0 Part 2: eight themes + ten accents
-        assert len(page._theme_buttons) == 8
-        assert {"paper", "amethyst", "crimson_obsidian"} <= set(
-            page._theme_buttons)
-        assert len(page._accent_buttons) == 10
-        assert "#67e8f9" in page._accent_buttons, page._accent_buttons.keys()
+                                               "es", "zh", "ko"}
+        # v2.0: ten themes + eight accents (tight 2x4 picker)
+        assert len(page._theme_buttons) == 10
+        assert {"solar", "amber_graphite", "amethyst", "emerald",
+                "paper", "crimson_obsidian"} <= set(page._theme_buttons)
+        assert len(page._accent_buttons) == 8
+        assert "#22d3ee" in page._accent_buttons, page._accent_buttons.keys()
         # Monitoring & Network section removed
         assert not hasattr(page, "ping_target_input")
         assert not hasattr(page, "_refresh_buttons")
-        # the configuration backup & safety card
+        # v2.0: the configuration backup card is gone, safety stays
+        assert not hasattr(page, "btn_export")
+        assert not hasattr(page, "btn_import")
         assert hasattr(page, "confirm_toggle")
-        assert hasattr(page, "btn_export")
-        assert hasattr(page, "btn_import")
-        assert hasattr(page, "btn_reset")
+        # v2.0: Window & Closing section (tray close + density)
+        assert hasattr(page, "close_to_tray_toggle")
+        assert set(page.density_buttons) == {"comfortable", "compact"}
         # opacity slider ignores the wheel (drag only)
         assert type(page.opacity_slider).__name__ == "_OpacitySlider"
         page._set_language("de")
@@ -947,22 +1062,26 @@ def main() -> int:
         page._set_language("ru")
         app.processEvents()
         assert window.titlebar.tabbar._buttons[0].label == "Буст"
-    check("settings: 6 languages switch chrome live + 7 themes + 10 accents",
+    check("settings: 7 languages switch chrome live + 10 themes + 8 accents",
           settings_page)
 
     def switch_all() -> None:
-        for i in range(5):
+        from ui.main_window import TABS
+
+        for i in range(len(TABS)):
             window.switch_page(i)
             assert window.stack.currentIndex() == i
         window.switch_page(0)
-    check("switch all 5 tabs", switch_all)
+    check("switch all 7 tabs", switch_all)
 
     def click_pills() -> None:
         from PyQt6.QtCore import QPoint, Qt
         from PyQt6.QtTest import QTest
+        from ui.main_window import TABS
+
         titlebar = window.titlebar
         tabbar = titlebar.tabbar
-        for i in range(5):
+        for i in range(len(TABS)):
             pill = tabbar._buttons[i]
             titlebar._press_pos = None
             QTest.mousePress(pill, Qt.MouseButton.LeftButton)
@@ -979,15 +1098,17 @@ def main() -> int:
             QTest.mouseRelease(titlebar, Qt.MouseButton.LeftButton, pos=empty)
             titlebar._press_pos = None
         window.switch_page(0)
-    check("mouse click on all 5 tab pills", click_pills)
+    check("mouse click on all 7 tab pills", click_pills)
 
     def gear_settings() -> None:
         from PyQt6.QtCore import Qt
         from PyQt6.QtTest import QTest
+        from ui.main_window import SETTINGS_INDEX
+
         gear = window.titlebar.gear_btn
         QTest.mouseClick(gear, Qt.MouseButton.LeftButton)
         app.processEvents()
-        assert window.stack.currentIndex() == 5
+        assert window.stack.currentIndex() == SETTINGS_INDEX
         QTest.mouseClick(gear, Qt.MouseButton.LeftButton)
         app.processEvents()
         assert window.stack.currentIndex() == 0
@@ -996,27 +1117,53 @@ def main() -> int:
     def layout_no_clipping() -> None:
         """Every visible page must fit; no button/label is squeezed."""
         from PyQt6.QtWidgets import QLabel, QPushButton
+        from ui.main_window import TABS
+
         problems: list[str] = []
-        for index in range(5):
+        for index in range(len(TABS)):
             window.switch_page(index)
-            app.processEvents()
+            # let the layout settle - wrapped labels reflow over a few passes
+            for _ in range(4):
+                app.processEvents()
             page = window.stack.widget(index)
             widgets = page.findChildren(QLabel) + page.findChildren(QPushButton)
             for widget in widgets:
                 if not widget.isVisible() or widget.width() <= 0:
                     continue
+                if isinstance(widget, QLabel) and widget.wordWrap():
+                    # wrapped labels grow vertically - check the height fits
+                    need = widget.heightForWidth(widget.width())
+                    if need > 0 and need > widget.height() + 2:
+                        problems.append(
+                            f"QLabel {widget.objectName()!r} parent="
+                            f"{widget.parentWidget().objectName()!r} "
+                            f"{widget.text()!r} needs {need}px height has "
+                            f"{widget.height()}px")
+                    continue
                 hint = widget.minimumSizeHint().width()
                 if hint > widget.width() + 2:
                     problems.append(
-                        f"{type(widget).__name__} {widget.text()[:30]!r} "
-                        f"wants {hint}px has {widget.width()}px")
+                        f"{type(widget).__name__} {widget.objectName()!r} "
+                        f"parent={widget.parentWidget().objectName()!r} "
+                        f"{widget.text()!r} wants {hint}px has "
+                        f"{widget.width()}px")
             geo = page.geometry()
             if geo.width() <= 0 or geo.height() <= 0:
                 problems.append(f"page {index} has empty geometry {geo}")
-        assert not problems, problems[:8]
+            # v2.0: the scroll body must fill the viewport (no narrow box)
+            from PyQt6.QtWidgets import QScrollArea
+            scroll = page.findChild(QScrollArea)
+            if scroll is not None and scroll.widget() is not None:
+                body_w = scroll.widget().width()
+                view_w = scroll.viewport().width()
+                if body_w < view_w - 2:
+                    problems.append(
+                        f"page {index} scroll body is {body_w}px in a "
+                        f"{view_w}px viewport")
+        assert not problems, problems
         window.switch_page(0)
         app.processEvents()
-    check("zero layout clipping on all 5 tabs at 980x660",
+    check("zero layout clipping on all 7 tabs at 980x660",
           layout_no_clipping)
 
     def theme_live() -> None:
@@ -1028,7 +1175,7 @@ def main() -> int:
         assert theme.set_theme("obsidian")
         app.setStyleSheet(theme.build_stylesheet())
         window._refresh_theme_tree()
-    check("live theme switch (all 5 palettes)", theme_live)
+    check("live theme switch (all 10 palettes)", theme_live)
 
     print()
     if FAILED:
@@ -1049,3 +1196,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

@@ -894,3 +894,101 @@ def apply_pcie_power_save(state: dict) -> list[TweakResult]:
     except Exception as exc:  # noqa: BLE001
         return [TweakResult(key="pcie_power", label=label, ok=False,
                             message=str(exc))]
+
+
+# --------------------------------------------------------------------------- #
+# v2.0 Boost additions
+# --------------------------------------------------------------------------- #
+_ADAPTER_CLASS = (r"SYSTEM\CurrentControlSet\Control\Class"
+                  r"\{4d36e968-e325-11ce-bfc1-08002be10318}")
+
+
+def apply_gpu_power_shader(state: dict) -> list[TweakResult]:
+    """Maximum GPU power state + a clean shader cache rebuild."""
+    safety.require_live("GPU power & shader cache")
+    label = "Optimize Shader Cache Size & GPU Power Management Mode"
+    if not is_admin():
+        return [TweakResult(key="gpu_power_shader", label=label, ok=False,
+                            needs_admin=True,
+                            message="Requires administrator.")]
+    snap = RegSnapshot.from_list(state.get("registry"))
+    try:
+        # NVIDIA PowerMizer: 0 = adaptive power management off, level 1 =
+        # maximum performance (the same values the control panel writes).
+        adapter = _ADAPTER_CLASS + r"\0000"
+        snap.set_dword("HKLM", adapter, "PowerMizerEnable", 0)
+        snap.set_dword("HKLM", adapter, "PowerMizerLevel", 1)
+        snap.set_dword("HKLM", adapter, "PowerMizerLevelAC", 1)
+        state["registry"] = snap.to_list()
+    except OSError as exc:
+        state["registry"] = snap.to_list()
+        return [TweakResult(key="gpu_power_shader", label=label, ok=False,
+                            message=str(exc))]
+    # rebuild the shader caches at their natural size
+    ok = True
+    try:
+        from core.tweaks import memory
+
+        results = memory.purge_shader_caches(state)
+        ok = all(r.ok for r in results) if results else True
+    except Exception:  # noqa: BLE001 - cache purge is best-effort
+        log.debug("shader cache purge failed", exc_info=True)
+    return [TweakResult(
+        key="gpu_power_shader", label=label, ok=ok,
+        message="GPU pinned to maximum performance; shader caches "
+                "cleared for a clean rebuild.")]
+
+
+def apply_bg_apps_presence(state: dict) -> list[TweakResult]:
+    """Stop background UWP apps and the Game Bar presence writer."""
+    safety.require_live("Background apps & presence writer")
+    label = "Disable Background Apps & Game Bar Presence Writer"
+    snap = RegSnapshot.from_list(state.get("registry"))
+    try:
+        snap.set_dword(
+            "HKCU",
+            r"Software\Microsoft\Windows\CurrentVersion"
+            r"\BackgroundAccessApplications", "GlobalUserDisabled", 1)
+        snap.set_dword(
+            "HKCU", r"Software\Microsoft\Windows\CurrentVersion\Search",
+            "BackgroundAppGlobalToggle", 0)
+        snap.set_dword("HKCU", r"Software\Microsoft\GameBar",
+                       "UseNexusForGameBarEnabled", 0)
+        snap.set_dword("HKCU", r"Software\Microsoft\GameBar",
+                       "ShowStartupPanel", 0)
+        snap.set_dword("HKCU", r"System\GameConfigStore",
+                       "GameDVR_Enabled", 0)
+        state["registry"] = snap.to_list()
+        return [TweakResult(
+            key="bg_apps_presence", label=label, ok=True,
+            message="Background apps and the Game Bar presence writer "
+                    "disabled (HKCU).")]
+    except OSError as exc:
+        state["registry"] = snap.to_list()
+        return [TweakResult(key="bg_apps_presence", label=label, ok=False,
+                            message=str(exc))]
+
+
+def apply_copilot_widgets(state: dict) -> list[TweakResult]:
+    """Hide Copilot, Widgets and the taskbar chat icon."""
+    safety.require_live("Copilot & Widgets")
+    label = "Disable Copilot & Widgets"
+    snap = RegSnapshot.from_list(state.get("registry"))
+    try:
+        adv = (r"Software\Microsoft\Windows\CurrentVersion\Explorer"
+               r"\Advanced")
+        snap.set_dword("HKCU", adv, "ShowCopilotButton", 0)
+        snap.set_dword("HKCU", adv, "TaskbarDa", 0)
+        snap.set_dword("HKCU", adv, "TaskbarMn", 0)
+        snap.set_dword(
+            "HKCU",
+            r"Software\Policies\Microsoft\Windows\WindowsCopilot",
+            "TurnOffWindowsCopilot", 1)
+        state["registry"] = snap.to_list()
+        return [TweakResult(
+            key="copilot_widgets", label=label, ok=True,
+            message="Copilot, Widgets and the chat icon disabled (HKCU).")]
+    except OSError as exc:
+        state["registry"] = snap.to_list()
+        return [TweakResult(key="copilot_widgets", label=label, ok=False,
+                            message=str(exc))]

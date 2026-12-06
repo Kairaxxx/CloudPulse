@@ -1,23 +1,30 @@
-"""CloudPulse v1.5.0 theme system: seven switchable palettes + stylesheet.
+"""CloudPulse v2.0 theme system: eight switchable palettes + stylesheet.
 
 Palettes (all compact):
 
-* ``obsidian``   — **Obsidian Purple** (default): near-black ``#0B0B10``
+* ``obsidian``       — **Obsidian Purple** (default): near-black ``#0B0B10``
   with purple ``#8B5CF6`` accent.
-* ``monochrome`` — **Pure Monochrome (Black & White)**: neutral grays,
+* ``monochrome``     — **Pure Monochrome (Black & White)**: neutral grays,
   white accent.
-* ``midnight``   — **Midnight Blue**: deep navy with blue ``#3B82F6``.
-* ``crimson``    — **Crimson Dark**: warm near-black with crimson ``#E05268``.
-* ``emerald``    — **Cyber Emerald**: black-green with neon emerald
+* ``midnight``       — **Midnight Blue**: deep navy with blue ``#3B82F6``.
+* ``crimson``        — **Crimson Dark**: warm near-black with crimson
+  ``#E05268``.
+* ``emerald``        — **Forest Slate**: black-green with deep emerald
   ``#12DF8F`` accent.
-* ``paper``      — **Pure White & Black**: high-contrast light monochrome.
-* ``amethyst``   — **Amethyst Night**: deep violet night with lavender accent.
-* ``crimson_obsidian`` — **Crimson Obsidian**: deep charcoal black with
-  rich ruby-red accents.
+* ``amethyst``       — **Amethyst Night**: deep violet night with lavender
+  accent.
+* ``solar``          — **Solar Black & Gold**: near-black with rich gold
+  ``#F5C518``.
+* ``amber_graphite`` — **Amber Graphite**: graphite gray with warm amber
+  ``#FF9F1C``.
 
 Every colour used by custom-painted widgets must be read *at paint time*
 from this module (``theme.CARD``, ``theme.accent()``, ...) so a live
-:meth:`set_theme` switch restyles the whole app together with the QSS.
+:func:`set_theme` switch restyles the whole app together with the QSS.
+
+v2.0 also exposes a **density** switch (``comfortable`` / ``compact``):
+the stylesheet pads controls tighter in compact mode, and the shell pulls
+its page margins in with it (``theme.page_margins()``).
 """
 
 from __future__ import annotations
@@ -99,7 +106,7 @@ _THEMES: dict[str, dict] = {
         "series": ["#E05268", "#F0B35A", "#6FD3A3", "#60A5FA"],
     },
     "emerald": {
-        "label": "Cyber Emerald",
+        "label": "Forest Slate",
         "bg": "#04100C",
         "bg_deep": "#020906",
         "card": "#0A1A14",
@@ -115,24 +122,6 @@ _THEMES: dict[str, dict] = {
         "warn": "#E2C05B",
         "bad": "#F07178",
         "series": ["#12DF8F", "#22D3EE", "#A3E635", "#FBBF24"],
-    },
-    "paper": {
-        "label": "Pure White & Black",
-        "bg": "#F2F2F2",
-        "bg_deep": "#FFFFFF",
-        "card": "#FFFFFF",
-        "card_alt": "#EAEAEA",
-        "input_bg": "#FFFFFF",
-        "border": "#111111",
-        "border_soft": "#CFCFCF",
-        "text": "#0A0A0A",
-        "text_dim": "#3A3A3A",
-        "text_faint": "#6A6A6A",
-        "accent": "#000000",
-        "ok": "#0A7A3D",
-        "warn": "#8A5A00",
-        "bad": "#B00020",
-        "series": ["#000000", "#444444", "#777777", "#AAAAAA"],
     },
     "amethyst": {
         "label": "Amethyst Night",
@@ -151,6 +140,60 @@ _THEMES: dict[str, dict] = {
         "warn": "#E2A93B",
         "bad": "#E4757C",
         "series": ["#A78BFA", "#F472B6", "#38BDF8", "#34D399"],
+    },
+    "solar": {
+        "label": "Solar Black & Gold",
+        "bg": "#0A0906",
+        "bg_deep": "#060503",
+        "card": "#14120A",
+        "card_alt": "#1C1910",
+        "input_bg": "#0F0D08",
+        "border": "#3A3320",
+        "border_soft": "#2C2718",
+        "text": "#F7F2E4",
+        "text_dim": "#C6B791",
+        "text_faint": "#8B7C57",
+        "accent": "#F5C518",
+        "ok": "#7CC98A",
+        "warn": "#F0A93B",
+        "bad": "#E4757C",
+        "series": ["#F5C518", "#38BDF8", "#34D399", "#F97316"],
+    },
+    "amber_graphite": {
+        "label": "Amber Graphite",
+        "bg": "#101113",
+        "bg_deep": "#0A0B0C",
+        "card": "#1A1C1F",
+        "card_alt": "#212427",
+        "input_bg": "#15171A",
+        "border": "#33383E",
+        "border_soft": "#282C31",
+        "text": "#EFEFF1",
+        "text_dim": "#A5ABB3",
+        "text_faint": "#6E757E",
+        "accent": "#FF9F1C",
+        "ok": "#5FD3A3",
+        "warn": "#FFC048",
+        "bad": "#E4757C",
+        "series": ["#FF9F1C", "#F472B6", "#38BDF8", "#34D399"],
+    },
+    "paper": {
+        "label": "Pure White & Black",
+        "bg": "#F2F2F2",
+        "bg_deep": "#FFFFFF",
+        "card": "#FFFFFF",
+        "card_alt": "#EAEAEA",
+        "input_bg": "#FFFFFF",
+        "border": "#111111",
+        "border_soft": "#CFCFCF",
+        "text": "#0A0A0A",
+        "text_dim": "#3A3A3A",
+        "text_faint": "#6A6A6A",
+        "accent": "#000000",
+        "ok": "#0A7A3D",
+        "warn": "#8A5A00",
+        "bad": "#B00020",
+        "series": ["#000000", "#444444", "#777777", "#AAAAAA"],
     },
     "crimson_obsidian": {
         "label": "Crimson Obsidian",
@@ -307,6 +350,40 @@ def accent_soft() -> str:
 
 
 # --------------------------------------------------------------------------- #
+# Density (comfortable / compact) — v2.0 window preference
+# --------------------------------------------------------------------------- #
+_density: str = "comfortable"
+
+
+def density() -> str:
+    """``"comfortable"`` (default) or ``"compact"``."""
+    return _density
+
+
+def set_density(value: str) -> bool:
+    """Switch the interface density. Returns False for unknown values."""
+    global _density
+    if str(value) not in ("comfortable", "compact"):
+        return False
+    _density = str(value)
+    return True
+
+
+def is_compact() -> bool:
+    return _density == "compact"
+
+
+def page_margins() -> tuple[int, int, int, int]:
+    """(left, top, right, bottom) insets around a page's content."""
+    return (12, 4, 8, 8) if is_compact() else (16, 8, 12, 12)
+
+
+def card_spacing() -> int:
+    """Vertical gap between cards on a page."""
+    return 10 if is_compact() else 14
+
+
+# --------------------------------------------------------------------------- #
 # Glow / border intensity
 # --------------------------------------------------------------------------- #
 def glow() -> bool:
@@ -321,6 +398,10 @@ def set_glow(enabled: bool) -> None:
 # --------------------------------------------------------------------------- #
 # Stylesheet
 # --------------------------------------------------------------------------- #
+# Rendering the QSS is a long chain of string replacements; cache the last
+# few results so tab switches and hover repaints never re-parse it.
+_style_cache: dict[tuple[str, str, bool, str], str] = {}
+
 _TEMPLATE = """
 /* ---------- base ------------------------------------------------------ */
 * {
@@ -330,9 +411,10 @@ _TEMPLATE = """
 }
 QMainWindow { background: transparent; }
 QWidget#root {
-    background: @BG@;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 @BG@, stop:1 @BG_DEEP@);
     border: 1px solid @BORDER@;
-    border-radius: 14px;
+    border-radius: 16px;
 }
 QLabel { background: transparent; border: none; }
 QLabel#h1 { font-size: 17pt; font-weight: 700; color: @TEXT@; }
@@ -374,13 +456,13 @@ QLabel#pillOk {
 /* ---------- cards ------------------------------------------------------ */
 QFrame#card {
     background: @CARD@;
-    border: 1px solid @BORDER@;
-    border-radius: 12px;
+    border: 1px solid @BORDER_SOFT@;
+    border-radius: 14px;
 }
 QFrame#cardAlt {
     background: @CARD_ALT@;
     border: 1px solid @BORDER_SOFT@;
-    border-radius: 10px;
+    border-radius: 11px;
 }
 QFrame#divider { background: @BORDER@; max-height: 1px; border: none; }
 
@@ -388,19 +470,21 @@ QFrame#divider { background: @BORDER@; max-height: 1px; border: none; }
 QPushButton {
     background: @BTN@;
     border: 1px solid @BTN_B@;
-    border-radius: 9px;
+    border-radius: 10px;
     padding: 7px 16px;
     font-weight: 600;
     color: @TEXT@;
 }
 QPushButton:hover { background: @BTN_H@; border-color: @BTN_HB@; }
 QPushButton:pressed { background: @BTN_P@; padding-top: 8px; padding-bottom: 6px; }
+QPushButton:focus { border-color: @ACCENT@; }
 QPushButton:disabled {
     background: @BTN@; border-color: @BORDER@; color: @TEXT_FAINT@;
 }
 
 QPushButton#primary {
-    background: @ACCENT@;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 @ACCENT_H@, stop:1 @ACCENT@);
     border: 1px solid @ACCENT@;
     color: @BG@;
     font-weight: 700;
@@ -555,6 +639,10 @@ QStatusBar { background: transparent; color: @TEXT_DIM@; }
 
 def build_stylesheet() -> str:
     """Render the QSS with the current palette + accent colour."""
+    cache_key = (_theme, _accent, _glow, _density)
+    cached = _style_cache.get(cache_key)
+    if cached is not None:
+        return cached
     btn = lighten(CARD, 0.08)
     # "Glow" = slightly accent-tinted borders; off = flatter borders.
     border = BORDER
@@ -605,4 +693,15 @@ def build_stylesheet() -> str:
         .replace("@WARN@", WARN)
         .replace("@OK@", OK)
     )
+    if is_compact():
+        # tighter control padding for the compact density preference
+        text = (text
+                .replace("padding: 7px 16px;", "padding: 5px 12px;")
+                .replace("padding: 6px 11px;", "padding: 4px 9px;")
+                .replace("padding: 5px 9px;", "padding: 3px 7px;")
+                .replace("QMessageBox QPushButton { min-width: 96px; }",
+                         "QMessageBox QPushButton { min-width: 84px; }"))
+    if len(_style_cache) >= 8:
+        _style_cache.clear()
+    _style_cache[cache_key] = text
     return text

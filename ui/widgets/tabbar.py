@@ -1,6 +1,7 @@
-"""Slim top pill-tab bar (v1.4.0) — replaces the left sidebar.
+"""Slim top pill-tab bar — replaces the left sidebar.
 
-Painted pills with an accent-tinted active state; lives inside the
+v2.0: seven painted pills (Boost / Monitor / Network / Games / Health /
+Toolbox / Updates) with an accent-gradient active state; lives inside the
 frameless titlebar.  Labels are retranslatable at runtime.
 """
 
@@ -16,7 +17,14 @@ from PyQt6.QtCore import (
     pyqtProperty,
     pyqtSignal,
 )
-from PyQt6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
+from PyQt6.QtGui import (
+    QColor,
+    QFont,
+    QFontMetrics,
+    QLinearGradient,
+    QPainter,
+    QPen,
+)
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QWidget
 
 from ui import icons, theme
@@ -38,11 +46,9 @@ class TabButton(QWidget):
         self._progress = 1.0 if self.active else 0.0
         self.setFixedHeight(30)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setToolTip(label)
 
     def set_label(self, label: str) -> None:
         self.label = label
-        self.setToolTip(label)
         self.updateGeometry()
         self.update()
 
@@ -119,16 +125,24 @@ class TabButton(QWidget):
         if fill_alpha > 4 or self._hover:
             painter.setPen(Qt.PenStyle.NoPen)
             if self.active:
-                painter.setBrush(QColor(theme.rgba(theme.accent(),
-                                                   min(70, fill_alpha))))
+                # v2.0: the active pill gets a soft accent gradient wash
+                alpha = min(70, fill_alpha)
+                grad = QLinearGradient(rect.topLeft(), rect.topRight())
+                grad.setColorAt(0.0,
+                                QColor(theme.rgba(theme.accent_hover(),
+                                                  alpha)))
+                grad.setColorAt(1.0,
+                                QColor(theme.rgba(theme.accent(),
+                                                  int(alpha * 0.6))))
+                painter.setBrush(grad)
             elif self._hover:
                 painter.setBrush(QColor(theme.CARD_ALT))
-            painter.drawRoundedRect(rect, 12, 12)
+            painter.drawRoundedRect(rect, 13, 13)
 
         if self.active:
-            painter.setPen(QPen(QColor(theme.rgba(theme.accent(), 130)), 1.0))
+            painter.setPen(QPen(QColor(theme.rgba(theme.accent(), 140)), 1.0))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(rect, 12, 12)
+            painter.drawRoundedRect(rect, 13, 13)
 
         color = theme.accent() if self.active else (
             theme.TEXT if self._hover else theme.TEXT_DIM)
@@ -148,8 +162,8 @@ class TabButton(QWidget):
 
 
 class TabBar(QFrame):
-    """Horizontal pill navigation (Boost / Monitor / Network / Toolbox /
-    Settings)."""
+    """Horizontal pill navigation (Boost / Monitor / Network / Games /
+    Health / Toolbox / Updates)."""
 
     navigate = pyqtSignal(int)
 
@@ -177,11 +191,18 @@ class TabBar(QFrame):
         self.navigate.emit(index)
 
     def set_active(self, index: int, animate: bool = True) -> None:
-        if not (0 <= index < len(self._buttons)):
-            return
+        """Highlight one pill — or none at all with ``index < 0``.
+
+        Settings is opened from the gear, not from a tab, so the caller
+        passes ``-1`` while it is open: no pill stays highlighted.
+        """
         for i, button in enumerate(self._buttons):
             button.set_active(i == index, animate=animate)
         self._active = index
+
+    def clear_active(self, animate: bool = True) -> None:
+        """Drop the highlight from every pill (Settings is open)."""
+        self.set_active(-1, animate=animate)
 
     def set_labels(self, labels: list[str]) -> None:
         """Retranslate every pill in place (live language switch)."""

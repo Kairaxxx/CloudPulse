@@ -449,3 +449,53 @@ def apply_udp_priority(snapshot: RegSnapshot, state: dict,
             key="udp_priority", label=label, ok=False,
             message="Could not create the UDP QoS policy."))
     return results
+
+
+# --------------------------------------------------------------------------- #
+# v2.0: fast recovery + ephemeral port pool
+# --------------------------------------------------------------------------- #
+_TCPIP_PARAMS = (r"SYSTEM\CurrentControlSet\Services\Tcpip"
+                 r"\Parameters")
+
+
+def apply_tcp_retry(snapshot: RegSnapshot, admin: bool = True
+                    ) -> list[TweakResult]:
+    """Retransmit lost packets after 3 tries instead of 5."""
+    safety.require_live("Fast TCP recovery")
+    label = "Fast TCP recovery after packet loss"
+    if not admin:
+        return [TweakResult(key="tcp_retry", label=label, ok=False,
+                            needs_admin=True,
+                            message="Requires administrator.")]
+    try:
+        snapshot.set_dword("HKLM", _TCPIP_PARAMS,
+                           "TcpMaxDataRetransmissions", 3)
+        return [TweakResult(
+            key="tcp_retry", label=label,
+            ok=True,
+            message="Lost packets retransmit after 3 tries instead of 5 - "
+                    "a lag spike recovers in about half the time.")]
+    except OSError as exc:
+        return [TweakResult(key="tcp_retry", label=label, ok=False,
+                            message=str(exc))]
+
+
+def apply_port_pool(snapshot: RegSnapshot, admin: bool = True
+                     ) -> list[TweakResult]:
+    """Full ephemeral port range + short TIME-WAIT (MSKB 314053)."""
+    safety.require_live("Ephemeral port pool")
+    label = "Wide ephemeral port pool + short TIME-WAIT"
+    if not admin:
+        return [TweakResult(key="port_pool", label=label, ok=False,
+                            needs_admin=True,
+                            message="Requires administrator.")]
+    try:
+        snapshot.set_dword("HKLM", _TCPIP_PARAMS, "MaxUserPort", 65534)
+        snapshot.set_dword("HKLM", _TCPIP_PARAMS, "TcpTimedWaitDelay", 30)
+        return [TweakResult(
+            key="port_pool", label=label, ok=True,
+            message="Ports 1024-65534 usable and TIME-WAIT cut to 30 s - "
+                    "no more \"connection refused\" on busy evenings.")]
+    except OSError as exc:
+        return [TweakResult(key="port_pool", label=label, ok=False,
+                            message=str(exc))]

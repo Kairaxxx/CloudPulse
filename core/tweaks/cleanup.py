@@ -49,6 +49,12 @@ TARGETS: list[tuple[str, str, list[Path]]] = [
         Path("C:/Windows/Temp"),
         Path("C:/Windows/Logs/CBS"),
     ]),
+    ("crash_logs", "NVIDIA / DirectX crash dumps & telemetry logs", [
+        Path.home() / "AppData" / "Local" / "CrashDumps",
+        Path.home() / "AppData" / "Local" / "Microsoft" / "Windows" / "WER",
+        Path("C:/ProgramData/Microsoft/Windows/WER/ReportArchive"),
+        Path("C:/ProgramData/Microsoft/Windows/WER/ReportQueue"),
+    ]),
     ("recycle", "Recycle Bin", []),
 ]
 

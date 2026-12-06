@@ -118,8 +118,6 @@ class InfoButton(QWidget):
         self._popover: InfoPopover | None = None
         self.setFixedSize(16, 16)
         self.setCursor(Qt.CursorShape.WhatsThisCursor)
-        self.setToolTip(i18n.tr("What does this do?"))
-        i18n.bind(self, "What does this do?", "toolTip")
 
     def enterEvent(self, event) -> None:  # noqa: N802
         self._hover = True

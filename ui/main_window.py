@@ -1,11 +1,11 @@
-"""Frameless main window: titlebar + pill tabs + page stack (v1.4.0).
+"""Frameless main window: titlebar + pill tabs + page stack (v2.0).
 
-v1.4.0 layout: five pill tabs (Boost / Monitor / Network / Toolbox /
-Updates) at a comfortable 980x660. Settings moved to a gear icon in the
-titlebar (opens the Settings page). Mini Mode was removed.
+v2.0 layout: seven pill tabs (Boost / Monitor / Network / Games / Drivers /
+Toolbox / Updates) in the titlebar at a comfortable 980x660. Settings
+opened from the gear icon (its own page, no pill stays lit).
 
 Owns cross-cutting settings: language, window opacity, tray icon,
-global Alt+G hotkey.
+global Alt+G hotkey, close-to-tray and interface density.
 """
 
 from __future__ import annotations
@@ -25,6 +25,8 @@ from core.telemetry import TelemetryWorker
 from ui import theme
 from ui.animations import fade_slide_in
 from ui.pages.dashboard import BoostPage
+from ui.pages.drivers_page import DriversPage
+from ui.pages.games_page import GamesPage
 from ui.pages.radar_page import RadarPage
 from ui.pages.settings_page import SettingsPage
 from ui.pages.telemetry_page import MonitorPage
@@ -44,14 +46,17 @@ WM_HOTKEY = 0x0312
 HOTKEY_ID = 0x4350  # 'CP'
 
 # Main pill tabs (Settings is opened via the gear icon, not a tab).
+# The stack order below must match this list.
 TABS = [
     ("Boost", "dashboard"),
     ("Monitor", "telemetry"),
     ("Network", "globe"),
+    ("Games", "gamepad"),
+    ("Drivers", "drivers"),
     ("Toolbox", "wrench"),
     ("Updates", "sparkle"),
 ]
-SETTINGS_INDEX = 5
+SETTINGS_INDEX = 7
 
 
 class ResizeCorner(QWidget):
@@ -128,7 +133,8 @@ class MainWindow(QWidget):
         pages_host = QWidget(root)
         column.addWidget(pages_host, stretch=1)
         pages_layout = QVBoxLayout(pages_host)
-        pages_layout.setContentsMargins(16, 8, 12, 12)
+        self._pages_layout = pages_layout
+        self._apply_page_margins()
         pages_layout.setSpacing(0)
 
         self.stack = QStackedWidget(pages_host)
@@ -137,6 +143,8 @@ class MainWindow(QWidget):
         self.dashboard = BoostPage(cfg, self.stack)
         self.telemetry_page = MonitorPage(cfg, self.stack)
         self.radar_page = RadarPage(cfg, self.stack)
+        self.games_page = GamesPage(cfg, self.stack)
+        self.drivers_page = DriversPage(cfg, self.stack)
         self.toolbox_page = ToolboxPage(cfg, self.stack)
         self.updates_page = UpdatesPage(cfg, self.stack)
         self.settings_page = SettingsPage(
@@ -151,10 +159,13 @@ class MainWindow(QWidget):
             on_unit_changed=self._on_unit_changed,
             on_glow_changed=self._on_glow_changed,
             on_language_changed=self._on_language_changed,
+            on_close_to_tray_changed=self._on_close_to_tray_changed,
+            on_density_changed=self._on_density_changed,
             parent=self.stack)
         for page in (self.dashboard, self.telemetry_page,
-                     self.radar_page, self.toolbox_page,
-                     self.updates_page, self.settings_page):
+                     self.radar_page, self.games_page, self.drivers_page,
+                     self.toolbox_page, self.updates_page,
+                     self.settings_page):
             self.stack.addWidget(page)
 
         # -------------------------------------------------------------- #
@@ -162,6 +173,7 @@ class MainWindow(QWidget):
         # -------------------------------------------------------------- #
         self._tray = None
         self._hotkey_registered = False
+        self._force_close = False
         self._apply_initial_settings()
 
         # -------------------------------------------------------------- #
@@ -187,6 +199,17 @@ class MainWindow(QWidget):
         # -------------------------------------------------------------- #
         self.telemetry_worker: TelemetryWorker | None = None
         self._start_telemetry()
+
+        # RAM hygiene: collect garbage + trim our working set shortly
+        # after startup, on tab switches and after heavy scans (debounced
+        # so a page switch itself stays instant).
+        self._trim_timer = QTimer(self)
+        self._trim_timer.setSingleShot(True)
+        self._trim_timer.setInterval(400)
+        self._trim_timer.timeout.connect(self._trim_memory)
+        if hasattr(self.toolbox_page, "scans_finished"):
+            self.toolbox_page.scans_finished.connect(self._trim_timer.start)
+        QTimer.singleShot(1500, self._trim_memory)
 
         # -------------------------------------------------------------- #
         # initial page
@@ -216,7 +239,8 @@ class MainWindow(QWidget):
     def _telemetry_context(self) -> str:
         """How much polling is worth doing for the current UI state."""
         if not self.isVisible() or self.isMinimized():
-            return "idle"
+            # hidden window / tray: suspend every timer and probe
+            return "paused"
         index = self.stack.currentIndex()
         if index == 1:
             return "monitor"
@@ -238,12 +262,24 @@ class MainWindow(QWidget):
         self._update_telemetry_context()
 
     def _on_sample(self, sample: dict) -> None:
+        """Deliver a sample only to the page that is actually visible.
+
+        Hidden pages keep their last values; skipping them avoids process
+        inspector work and spline repaints nobody can see.
+        """
         try:
-            self.dashboard.on_sample(sample)
-            self.telemetry_page.on_sample(sample)
-            self.radar_page.on_sample(sample)
+            page = self.stack.currentWidget()
+            handler = getattr(page, "on_sample", None)
+            if callable(handler):
+                handler(sample)
         except Exception:  # noqa: BLE001 - never let UI kill the feed
             log.exception("sample render failed")
+
+    def _trim_memory(self) -> None:
+        """Collect garbage and hand unused pages back to Windows."""
+        from utils.memtrim import trim_process_memory
+
+        trim_process_memory()
 
     # ------------------------------------------------------------------ #
     # navigation
@@ -254,7 +290,10 @@ class MainWindow(QWidget):
             return
         is_settings = index == SETTINGS_INDEX
         self.titlebar.set_settings_active(is_settings)
-        if not is_settings:
+        if is_settings:
+            # Settings is opened from the gear - no tab pill is active.
+            self.titlebar.clear_active()
+        else:
             self.titlebar.set_active(index)
         self.stack.setCurrentIndex(index)
         self._update_telemetry_context()
@@ -264,6 +303,9 @@ class MainWindow(QWidget):
         QTimer.singleShot(0, lambda i=index: self._reset_page_scroll(i))
         QTimer.singleShot(120, lambda i=index: self._reset_page_scroll(i))
         fade_slide_in(self.stack.currentWidget(), duration=220, dx=14)
+        trim = getattr(self, "_trim_timer", None)
+        if trim is not None:
+            trim.start()
 
     def _reset_page_scroll(self, index: int | None = None) -> None:
         """Always show a page from the very top (never mid-scroll)."""
@@ -366,7 +408,7 @@ class MainWindow(QWidget):
         log.info("net unit changed to %s", unit)
 
     def _on_glow_changed(self, enabled: bool) -> None:
-        theme.set_glow(enabled)
+        theme.set_glow(bool(enabled))
         try:
             self.cfg.update_local({"theme": {"glow": bool(enabled)}})
         except Exception:  # noqa: BLE001
@@ -378,6 +420,39 @@ class MainWindow(QWidget):
         log.info("card glow = %s", enabled)
 
     # ------------------------------------------------------------------ #
+    # v2.0 window preferences: closing behaviour + interface density
+    # ------------------------------------------------------------------ #
+    def _on_close_to_tray_changed(self, enabled: bool) -> None:
+        """X hides the window to the tray instead of quitting (v2.0)."""
+        try:
+            self.cfg.update_local({"ui": {"close_to_tray": bool(enabled)}})
+        except Exception:  # noqa: BLE001
+            log.debug("could not persist close-to-tray", exc_info=True)
+        log.info("close to tray = %s", enabled)
+
+    def _on_density_changed(self, value: str) -> None:
+        """Comfortable / compact control padding + page margins (v2.0)."""
+        if not theme.set_density(value):
+            return
+        try:
+            self.cfg.update_local({"ui": {"density": str(value)}})
+        except Exception:  # noqa: BLE001
+            log.debug("could not persist density", exc_info=True)
+        from PyQt6.QtWidgets import QApplication
+
+        QApplication.instance().setStyleSheet(theme.build_stylesheet())
+        self._apply_page_margins()
+        self._refresh_theme_tree()
+        log.info("interface density = %s", value)
+
+    def _apply_page_margins(self) -> None:
+        layout = getattr(self, "_pages_layout", None)
+        if layout is None:
+            return
+        left, top, right, bottom = theme.page_margins()
+        layout.setContentsMargins(left, top, right, bottom)
+
+    # ------------------------------------------------------------------ #
     # Settings extras: opacity / refresh / tray / hotkey
     # ------------------------------------------------------------------ #
     def _apply_initial_settings(self) -> None:
@@ -387,6 +462,7 @@ class MainWindow(QWidget):
             saved_accent = str(self.cfg.get("theme.accent", "") or "")
             if saved_accent.startswith("#") and len(saved_accent) == 7:
                 theme.set_accent(saved_accent)
+            theme.set_density(str(self.cfg.get("ui.density", "comfortable")))
             from PyQt6.QtWidgets import QApplication
             app = QApplication.instance()
             if app is not None:
@@ -394,6 +470,7 @@ class MainWindow(QWidget):
                 self._refresh_theme_tree()
         except Exception:  # noqa: BLE001
             log.debug("initial theme extras failed", exc_info=True)
+        self._apply_page_margins()
         try:
             self._on_opacity_changed(
                 int(self.cfg.get("ui.opacity_pct", 100)))
@@ -461,7 +538,7 @@ class MainWindow(QWidget):
         hide_action = QAction("Hide", menu)
         hide_action.triggered.connect(self.hide)
         quit_action = QAction("Quit", menu)
-        quit_action.triggered.connect(self.close)
+        quit_action.triggered.connect(self._quit_from_tray)
         menu.addAction(show_action)
         menu.addAction(hide_action)
         menu.addSeparator()
@@ -484,6 +561,11 @@ class MainWindow(QWidget):
         self.showNormal()
         self.raise_()
         self.activateWindow()
+
+    def _quit_from_tray(self) -> None:
+        """Tray menu → Quit always exits, even with close-to-tray on."""
+        self._force_close = True
+        self.close()
 
     def _on_hotkey_changed(self, enabled: bool) -> None:
         """Register/unregister the global ``Alt+G`` hotkey."""
@@ -605,6 +687,15 @@ class MainWindow(QWidget):
     # shutdown
     # ------------------------------------------------------------------ #
     def closeEvent(self, event) -> None:  # noqa: N802
+        # v2.0: "minimize to tray on X" - keep running quietly unless the
+        # tray menu explicitly quits (or the tray icon is off entirely).
+        close_to_tray = bool(self.cfg.get("ui.close_to_tray", False))
+        if (close_to_tray and not self._force_close
+                and self._tray is not None and self.isVisible()):
+            event.ignore()
+            self.hide()
+            log.info("close requested - minimized to tray instead")
+            return
         log.info("window closing")
         for i in range(self.stack.count()):
             page = self.stack.widget(i)
