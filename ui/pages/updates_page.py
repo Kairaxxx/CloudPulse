@@ -2,7 +2,7 @@
 
 The changelog is a proper timeline: version badges (LATEST / PUBLIC /
 BETA PREP / FIX), full dates and categorised tags (NEW / IMPROVED /
-FIXED / REMOVED) on every entry, expandable from v2.0.0 down to v1.0.0.
+FIXED / REMOVED) on every entry, expandable from v2.0.1 down to v1.0.0.
 The update check only reads a local ``update_manifest.json`` - CloudPulse
 never downloads or installs anything by itself.
 """
@@ -50,7 +50,17 @@ _BADGE_TONES = {
     "FIX": "warn",
 }
 
-RELEASE_NOTES = [{'version': 'v2.0.0',
+RELEASE_NOTES = [{'version': 'v2.0.1',
+  'date': '06.12.2026',
+  'badges': ['FIX'],
+  'title': 'Hotfix - WindowsPath error when applying a profile',
+  'items': [
+      {'tag': 'FIXED',
+       'text': 'Fixed "unsupported operand type(s) for +: WindowsPath and '
+               'str" when applying a profile: every path is now built with '
+               'pathlib joins and converted to text before string '
+               'operations.'}]},
+ {'version': 'v2.0.0',
   'date': '06.12.2026',
   'badges': ['LATEST'],
   'title': 'MAJOR RELEASE - Drivers hub, Games teaser and the v2.0 refresh',
@@ -602,11 +612,11 @@ class UpdatesPage(QWidget):
         layout.addStretch(1)
 
     def _status_text(self) -> str:
-        ver = str(self.cfg.get("app.version", "2.0.0"))
+        ver = str(self.cfg.get("app.version", "2.0.1"))
         return f"Installed version: v{ver}"
 
     def _check_updates(self) -> None:
-        ver = str(self.cfg.get("app.version", "2.0.0"))
+        ver = str(self.cfg.get("app.version", "2.0.1"))
         manifest = Path(self.cfg.app_dir) / "update_manifest.json"
         try:
             if not manifest.exists():
@@ -637,3 +647,4 @@ class UpdatesPage(QWidget):
 
     def refresh_theme(self) -> None:
         self.update()
+

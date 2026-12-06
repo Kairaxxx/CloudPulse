@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "CloudPulse",
-    "version": "2.0.0"
+    "version": "2.0.1"
   },
   "theme": {
     "selected": "obsidian",
@@ -131,3 +131,4 @@
     "queries_per_server": 3
   }
 }
+

@@ -282,7 +282,7 @@ def main() -> int:
     check("SplineGraph throughput", lambda: SplineGraph(
         history=30, suffix=" Mbps", series=[("down", "Down"), ("up", "Up")]))
     check("TitleBar with tabs", lambda: TitleBar(
-        "CloudPulse", "2.0.0", True,
+        "CloudPulse", "2.0.1", True,
         tabs=[("Boost", "dashboard"), ("Monitor", "telemetry")]))
 
     print("== theme system ==")
@@ -308,7 +308,7 @@ def main() -> int:
 
     def build_window() -> None:
         nonlocal window
-        window = MainWindow(cfg, preview=True, version="2.0.0")
+        window = MainWindow(cfg, preview=True, version="2.0.1")
     check("MainWindow build", build_window)
     if window is None:
         return 1
@@ -327,7 +327,7 @@ def main() -> int:
         assert window.titlebar.gear_btn is not None
         assert not hasattr(window.titlebar, "mini_btn")
         assert not hasattr(window, "set_mini")
-        assert str(cfg.get("app.version", "")) == "2.0.0"
+        assert str(cfg.get("app.version", "")) == "2.0.1"
         # v2.0: seven tabs, each with its own glyph
         from ui.main_window import SETTINGS_INDEX, TABS
         assert [kind for _label, kind in TABS] == [
@@ -718,20 +718,23 @@ def main() -> int:
     def updates_page() -> None:
         window.switch_page(6)
         txt = window.updates_page.status_label.text()
-        assert "2.0.0" in txt, txt
+        assert "2.0.1" in txt, txt
         blocks = window.updates_page.release_blocks
-        assert len(blocks) == 10, len(blocks)
-        versions = ["v2.0.0", "v1.5.2", "v1.5.1", "v1.5.0", "v1.4.0",
-                    "v1.3.0", "v1.2.1", "v1.2.0", "v1.1.2", "v1.0.0"]
+        assert len(blocks) == 11, len(blocks)
+        versions = ["v2.0.1", "v2.0.0", "v1.5.2", "v1.5.1", "v1.5.0",
+                    "v1.4.0", "v1.3.0", "v1.2.1", "v1.2.0", "v1.1.2",
+                    "v1.0.0"]
         from ui.pages.updates_page import RELEASE_NOTES
         assert [r["version"] for r in RELEASE_NOTES] == versions
         assert all(r["date"] for r in RELEASE_NOTES)
         # badges + categorised tags on every entry
-        assert RELEASE_NOTES[0]["badges"] == ["LATEST"]
-        assert RELEASE_NOTES[2]["badges"] == ["FIX"]
-        assert RELEASE_NOTES[3]["badges"] == ["PUBLIC"]
+        assert RELEASE_NOTES[0]["badges"] == ["FIX"]
+        assert RELEASE_NOTES[1]["badges"] == ["LATEST"]
+        assert RELEASE_NOTES[3]["badges"] == ["FIX"]
+        assert RELEASE_NOTES[4]["badges"] == ["PUBLIC"]
         assert RELEASE_NOTES[0]["date"] == "06.12.2026"
-        assert RELEASE_NOTES[6]["badges"] == ["FIX"]
+        assert RELEASE_NOTES[1]["date"] == "06.12.2026"
+        assert RELEASE_NOTES[7]["badges"] == ["FIX"]
         for rel in RELEASE_NOTES:
             assert rel["title"]
             for item in rel["items"]:
@@ -739,10 +742,13 @@ def main() -> int:
                 assert item["tag"] in ("NEW", "IMPROVED", "FIXED",
                                        "REMOVED"), item
                 assert item["text"], item
-        # the v2.0.0 entry is long-form: every v2 area is listed separately
-        assert len(RELEASE_NOTES[0]["items"]) >= 30, \
-            len(RELEASE_NOTES[0]["items"])
+        # the v2.0.1 hotfix names the WindowsPath crash
         joined = " ".join(i["text"] for i in RELEASE_NOTES[0]["items"])
+        assert "WindowsPath" in joined, joined
+        # the v2.0.0 entry is long-form: every v2 area is listed separately
+        assert len(RELEASE_NOTES[1]["items"]) >= 30, \
+            len(RELEASE_NOTES[1]["items"])
+        joined = " ".join(i["text"] for i in RELEASE_NOTES[1]["items"])
         for needle in ("Drivers tab", "Coming Soon", "Korean", "DiagTrack",
                        "Solar Black & Gold", "Amber Graphite",
                        "Vibrant Pink", "Window & Closing",
@@ -753,25 +759,25 @@ def main() -> int:
                        "accent swatches"):
             assert needle in joined, needle
         # v1.5.2 covers the new theme, libraries, tools and fixes
-        joined = " ".join(i["text"] for i in RELEASE_NOTES[1]["items"])
+        joined = " ".join(i["text"] for i in RELEASE_NOTES[2]["items"])
         for needle in ("Crimson Obsidian", "MSI interrupts",
                        "Quiet Background", "Multi-Plane Overlay",
                        "Icon & Thumbnail", "PerfOS_Processor", "nvml.dll",
                        "mouse wheel", "scroll-to-top", "Sound and Display"):
             assert needle in joined, needle
         # the v1.5.0 public release still lists its highlights
-        joined = " ".join(i["text"] for i in RELEASE_NOTES[3]["items"])
+        joined = " ".join(i["text"] for i in RELEASE_NOTES[4]["items"])
         for needle in ("six languages", "sections of the selected profile",
                        "Network Optimizer", "RAM optimizer"):
             assert needle in joined, needle
-        # every changelog string is translated in all six languages
+        # every changelog string is translated in all seven languages
         from utils import i18n
         keys = set()
         for rel in RELEASE_NOTES:
             keys.add(rel["title"])
             keys |= {item["text"] for item in rel["items"]}
             keys |= set(rel["badges"])
-        for code in ("ru", "de", "fr", "es", "zh"):
+        for code in ("ru", "de", "fr", "es", "zh", "ko"):
             missing = {k for k in keys if k not in i18n.TRANSLATIONS[code]}
             assert not missing, (code, sorted(missing)[:3])
         # items render grouped: NEW before IMPROVED before FIXED before REMOVED
@@ -786,10 +792,12 @@ def main() -> int:
         assert not blocks[1].body.isVisible()
         from ui.widgets.cards import Chip
         chip_texts = [c.text() for c in blocks[0].findChildren(Chip)]
+        assert i18n.tr("FIX") in chip_texts, chip_texts
+        chip_texts = [c.text() for c in blocks[1].findChildren(Chip)]
         assert i18n.tr("LATEST") in chip_texts, chip_texts
         window.updates_page._check_updates()
         window.switch_page(0)
-    check("updates: v2.0.0 latest + sorted tags + 6-language history",
+    check("updates: v2.0.1 hotfix latest + sorted tags + 7-language history",
           updates_page)
 
     def live_dry_run() -> None:
@@ -1028,6 +1036,55 @@ def main() -> int:
     check("live dry-run: all 39 tweaks + boost + profile + restore",
           live_dry_run)
 
+    def path_types() -> None:
+        """Path objects are joined, never concatenated with str."""
+        import ast
+        import tempfile
+        from pathlib import Path
+
+        from core import safety as safety_mod
+        from core.tweaks import memory
+
+        # every shader-cache root is a real Path, built with the / operator
+        roots = memory.shader_cache_paths()
+        assert isinstance(roots, list)
+        assert all(isinstance(p, Path) for p in roots), roots
+
+        # exercise the real rglob/unlink path code on an isolated temp tree
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "D3DSCache"
+            (root / "sub").mkdir(parents=True)
+            (root / "sub" / "a.bin").write_bytes(b"x" * 32)
+            (root / "b.bin").write_bytes(b"y" * 16)
+            saved_paths = memory.shader_cache_paths
+            saved_live = safety_mod.require_live
+            memory.shader_cache_paths = lambda: [root]
+            safety_mod.require_live = lambda *a, **k: None
+            try:
+                results = memory.purge_shader_caches({})
+            finally:
+                memory.shader_cache_paths = saved_paths
+                safety_mod.require_live = saved_live
+            assert results and results[0].ok, results
+            assert not list(root.rglob("*.*")), "temp cache files remain"
+
+        # static guard: no `Path(...) + ...` anywhere under core/
+        offenders: list[str] = []
+        for file in (ROOT / "core").rglob("*.py"):
+            tree = ast.parse(file.read_text(encoding="utf-8-sig"))
+            for node in ast.walk(tree):
+                if not (isinstance(node, ast.BinOp)
+                        and isinstance(node.op, ast.Add)):
+                    continue
+                for side in (node.left, node.right):
+                    if (isinstance(side, ast.Call)
+                            and isinstance(side.func, ast.Name)
+                            and side.func.id == "Path"):
+                        offenders.append(f"{file.name}:{node.lineno}")
+        assert not offenders, offenders
+    check("path handling: real Path objects + no Path + str in core",
+          path_types)
+
     def settings_page() -> None:
         page = window.settings_page
         assert set(page._language_buttons) == {"ru", "en", "de", "fr",
@@ -1196,4 +1253,6 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
 

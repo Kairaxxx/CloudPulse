@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """CloudPulse — cloud-like dark desktop utility for Windows.
 
 Usage
@@ -106,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
     cfg = config.store
     mode = "PREVIEW (read-only)" if safety.is_preview() else "LIVE"
     log.info("CloudPulse v%s starting — mode=%s",
-             cfg.get("app.version", "2.0.0"), mode)
+             cfg.get("app.version", "2.0.1"), mode)
 
     from PyQt6.QtCore import Qt, QTimer
     from PyQt6.QtWidgets import QApplication
@@ -140,7 +140,7 @@ def main(argv: list[str] | None = None) -> int:
     app.setWindowIcon(app_icon())
 
     window = MainWindow(cfg, preview=safety.is_preview(),
-                        version=str(cfg.get("app.version", "2.0.0")))
+                        version=str(cfg.get("app.version", "2.0.1")))
     window.switch_page(max(0, min(SETTINGS_INDEX, args.page)))
     window.show()
 
@@ -184,3 +184,4 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

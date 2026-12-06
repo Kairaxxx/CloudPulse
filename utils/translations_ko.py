@@ -401,6 +401,8 @@ KO: dict[str, str] = {
     "Intel Z790 / B760 Chipset": "Intel Z790 / B760 칩셋",
     "Realtek HD Audio & 2.5GbE LAN": "Realtek HD 오디오 및 2.5GbE LAN",
     "Added quick official portal buttons for NVIDIA, AMD, Intel, Realtek, ASUS, MSI, Gigabyte, ASRock, Logitech G HUB, Razer Synapse and HyperX, plus one-click model presets for RTX 50/40/30, Radeon RX 7000/6000, AM5/AM4, Z790/B760 and Realtek audio & LAN.": "NVIDIA, AMD, Intel, Realtek, ASUS, MSI, Gigabyte, ASRock, Logitech G HUB, Razer Synapse, HyperX 공식 포털 바로가기 버튼과 RTX 50/40/30, Radeon RX 7000/6000, AM5/AM4, Z790/B760, Realtek HD 오디오 및 LAN 원클릭 모델 프리셋을 추가했습니다.",
+    "Hotfix - WindowsPath error when applying a profile": "핫픽스 - 프로필 적용 시 WindowsPath 오류",
+    "Fixed \"unsupported operand type(s) for +: WindowsPath and str\" when applying a profile: every path is now built with pathlib joins and converted to text before string operations.": "프로필 적용 시 발생하던 \"unsupported operand type(s) for +: WindowsPath and str\" 오류를 수정했습니다: 이제 모든 경로는 pathlib로 결합되고 문자열 연산 전에 텍스트로 변환됩니다.",
     "e.g. RTX 5060, B550 Tomahawk, Ryzen 5 5600X, Realtek ALC897": "예: RTX 5060, B550 Tomahawk, Ryzen 5 5600X, Realtek ALC897",
     "Administrator detection with a one-click Restart as Administrator banner, and every row now reports Applied or Requires Admin.": "관리자 감지와 원클릭 관리자 권한으로 재시작 배너, 그리고 모든 행이 이제 적용됨 또는 관리자 필요를 보고합니다.",
     "CloudPulse was started with --preview for UI inspection, so no registry, power-plan, priority, memory, DNS or cleanup changes can happen.\n\nClose this window and run run.bat (without --preview) to use {action} for real.": "CloudPulse가 UI 확인을 위해 --preview로 시작되어 레지스트리, 전원 관리 옵션, 우선순위, 메모리, DNS 또는 정리 변경이 일어날 수 없습니다.\n\n이 창을 닫고 run.bat을(--preview 없이) 실행하면 {action}을 실제로 사용할 수 있습니다.",

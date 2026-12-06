@@ -71,7 +71,7 @@ def confirm_apply(parent: QWidget | None, action_name: str,
         pass
     box = QMessageBox(parent)
     box.setIcon(QMessageBox.Icon.Question)
-    box.setWindowTitle(action_name)
+    box.setWindowTitle(i18n.tr(action_name))
     box.setText(f"Run “{action_name}” now?")
     lines = ["What will change:", ""]
     lines += [f"  •  {line}" for line in tweak_lines]
@@ -90,7 +90,7 @@ def confirm_apply(parent: QWidget | None, action_name: str,
 def confirm_restore(parent: QWidget | None) -> bool:
     box = QMessageBox(parent)
     box.setIcon(QMessageBox.Icon.Question)
-    box.setWindowTitle("Restore Defaults")
+    box.setWindowTitle(i18n.tr("Restore Defaults"))
     box.setText(i18n.tr("Revert every tweak CloudPulse has applied?"))
     box.setInformativeText(
         "Registry values, power plan, game priority and QoS policies go "
@@ -123,7 +123,7 @@ def show_report(parent: QWidget | None, report: ApplyReport,
 
     box = QMessageBox(parent)
     box.setIcon(icon)
-    box.setWindowTitle(title)
+    box.setWindowTitle(i18n.tr(title))
     box.setText(head)
     if lines:
         box.setDetailedText("\n".join(lines))
@@ -135,7 +135,7 @@ def show_error(parent: QWidget | None, message: str,
                title: str = "Something went wrong") -> None:
     box = QMessageBox(parent)
     box.setIcon(QMessageBox.Icon.Critical)
-    box.setWindowTitle(title)
+    box.setWindowTitle(i18n.tr(title))
     box.setText(message)
     box.setStandardButtons(QMessageBox.StandardButton.Ok)
     box.exec()

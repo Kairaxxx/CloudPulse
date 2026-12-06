@@ -1,4 +1,6 @@
-﻿# CloudPulse v2.0.0
+﻿# CloudPulse v2.0.1
+
+> **v2.0.1 hotfix:** fixed `unsupported operand type(s) for +: WindowsPath and str` when applying a profile.
 
 A compact Windows desktop utility (Python + PyQt6): **real profile-based system tweaks**, a **Task Manager-style live monitor**, a **Network Suite** (1-click gaming boost, smart DNS, stack repair, region-grouped server radar) and an official **driver search hub** in a frameless, seven-language UI.
 

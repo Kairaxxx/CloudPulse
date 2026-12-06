@@ -83,6 +83,8 @@ RU: dict[str, str] = {
     "Intel Z790 / B760 Chipset": "Intel Z790 / B760: чипсет",
     "Realtek HD Audio & 2.5GbE LAN": "Realtek HD-аудио и LAN 2.5GbE",
     "Added quick official portal buttons for NVIDIA, AMD, Intel, Realtek, ASUS, MSI, Gigabyte, ASRock, Logitech G HUB, Razer Synapse and HyperX, plus one-click model presets for RTX 50/40/30, Radeon RX 7000/6000, AM5/AM4, Z790/B760 and Realtek audio & LAN.": "Добавлены быстрые кнопки официальных порталов NVIDIA, AMD, Intel, Realtek, ASUS, MSI, Gigabyte, ASRock, Logitech G HUB, Razer Synapse и HyperX, а также пресеты моделей в один клик: RTX 50/40/30, Radeon RX 7000/6000, AM5/AM4, Z790/B760 и Realtek HD-аудио и LAN.",
+    "Hotfix - WindowsPath error when applying a profile": "Хотфикс — ошибка WindowsPath при применении профиля",
+    "Fixed \"unsupported operand type(s) for +: WindowsPath and str\" when applying a profile: every path is now built with pathlib joins and converted to text before string operations.": "Исправлена ошибка «unsupported operand type(s) for +: WindowsPath and str» при применении профиля: все пути теперь собираются через pathlib и преобразуются в текст перед строковыми операциями.",
 }
 
 DE: dict[str, str] = {
@@ -161,6 +163,8 @@ DE: dict[str, str] = {
     "Intel Z790 / B760 Chipset": "Intel Z790 / B760-Chipsatz",
     "Realtek HD Audio & 2.5GbE LAN": "Realtek HD-Audio & 2,5-GbE-LAN",
     "Added quick official portal buttons for NVIDIA, AMD, Intel, Realtek, ASUS, MSI, Gigabyte, ASRock, Logitech G HUB, Razer Synapse and HyperX, plus one-click model presets for RTX 50/40/30, Radeon RX 7000/6000, AM5/AM4, Z790/B760 and Realtek audio & LAN.": "Schnelle offizielle Portalschaltflächen für NVIDIA, AMD, Intel, Realtek, ASUS, MSI, Gigabyte, ASRock, Logitech G HUB, Razer Synapse und HyperX sowie Ein-Klick-Modellvorlagen für RTX 50/40/30, Radeon RX 7000/6000, AM5/AM4, Z790/B760 und Realtek HD-Audio & LAN hinzugefügt.",
+    "Hotfix - WindowsPath error when applying a profile": "Hotfix - WindowsPath-Fehler beim Anwenden eines Profils",
+    "Fixed \"unsupported operand type(s) for +: WindowsPath and str\" when applying a profile: every path is now built with pathlib joins and converted to text before string operations.": "Der Fehler „unsupported operand type(s) for +: WindowsPath and str“ beim Anwenden eines Profils wurde behoben: Alle Pfade werden jetzt über pathlib zusammengesetzt und vor String-Operationen in Text umgewandelt.",
 }
 
 FR: dict[str, str] = {
@@ -239,6 +243,8 @@ FR: dict[str, str] = {
     "Intel Z790 / B760 Chipset": "Chipset Intel Z790 / B760",
     "Realtek HD Audio & 2.5GbE LAN": "Realtek audio HD et LAN 2,5 GbE",
     "Added quick official portal buttons for NVIDIA, AMD, Intel, Realtek, ASUS, MSI, Gigabyte, ASRock, Logitech G HUB, Razer Synapse and HyperX, plus one-click model presets for RTX 50/40/30, Radeon RX 7000/6000, AM5/AM4, Z790/B760 and Realtek audio & LAN.": "Ajout de boutons rapides vers les portails officiels NVIDIA, AMD, Intel, Realtek, ASUS, MSI, Gigabyte, ASRock, Logitech G HUB, Razer Synapse et HyperX, ainsi que des préréglages de modèles en 1 clic : RTX 50/40/30, Radeon RX 7000/6000, AM5/AM4, Z790/B760 et Realtek audio HD & LAN.",
+    "Hotfix - WindowsPath error when applying a profile": "Correctif - erreur WindowsPath lors de l'application d'un profil",
+    "Fixed \"unsupported operand type(s) for +: WindowsPath and str\" when applying a profile: every path is now built with pathlib joins and converted to text before string operations.": "Correction de l'erreur « unsupported operand type(s) for +: WindowsPath and str » lors de l'application d'un profil : chaque chemin est désormais construit avec pathlib et converti en texte avant les opérations de chaîne.",
 }
 
 ES: dict[str, str] = {
@@ -317,6 +323,8 @@ ES: dict[str, str] = {
     "Intel Z790 / B760 Chipset": "Chipset Intel Z790 / B760",
     "Realtek HD Audio & 2.5GbE LAN": "Realtek audio HD y LAN 2,5 GbE",
     "Added quick official portal buttons for NVIDIA, AMD, Intel, Realtek, ASUS, MSI, Gigabyte, ASRock, Logitech G HUB, Razer Synapse and HyperX, plus one-click model presets for RTX 50/40/30, Radeon RX 7000/6000, AM5/AM4, Z790/B760 and Realtek audio & LAN.": "Añadidos botones rápidos de portales oficiales de NVIDIA, AMD, Intel, Realtek, ASUS, MSI, Gigabyte, ASRock, Logitech G HUB, Razer Synapse y HyperX, más preajustes de modelos en 1 clic: RTX 50/40/30, Radeon RX 7000/6000, AM5/AM4, Z790/B760 y Realtek audio HD y LAN.",
+    "Hotfix - WindowsPath error when applying a profile": "Parche - error de WindowsPath al aplicar un perfil",
+    "Fixed \"unsupported operand type(s) for +: WindowsPath and str\" when applying a profile: every path is now built with pathlib joins and converted to text before string operations.": "Corregido el error «unsupported operand type(s) for +: WindowsPath and str» al aplicar un perfil: todas las rutas se construyen ahora con pathlib y se convierten a texto antes de las operaciones de cadena.",
 }
 
 ZH: dict[str, str] = {
@@ -395,6 +403,8 @@ ZH: dict[str, str] = {
     "Intel Z790 / B760 Chipset": "Intel Z790 / B760 芯片组",
     "Realtek HD Audio & 2.5GbE LAN": "Realtek 高清音频与 2.5GbE 网卡",
     "Added quick official portal buttons for NVIDIA, AMD, Intel, Realtek, ASUS, MSI, Gigabyte, ASRock, Logitech G HUB, Razer Synapse and HyperX, plus one-click model presets for RTX 50/40/30, Radeon RX 7000/6000, AM5/AM4, Z790/B760 and Realtek audio & LAN.": "新增 NVIDIA、AMD、Intel、Realtek、ASUS、MSI、Gigabyte、ASRock、Logitech G HUB、Razer Synapse 和 HyperX 官方门户快捷按钮，以及一键型号预设：RTX 50/40/30、Radeon RX 7000/6000、AM5/AM4、Z790/B760 和 Realtek 高清音频与网卡。",
+    "Hotfix - WindowsPath error when applying a profile": "热修复 - 应用配置时的 WindowsPath 错误",
+    "Fixed \"unsupported operand type(s) for +: WindowsPath and str\" when applying a profile: every path is now built with pathlib joins and converted to text before string operations.": "修复应用配置时的「unsupported operand type(s) for +: WindowsPath and str」错误：现在所有路径都通过 pathlib 拼接，并在字符串操作前转换为文本。",
 }
 
 RELEASE: dict[str, dict[str, str]] = {

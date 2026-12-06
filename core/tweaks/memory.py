@@ -140,8 +140,8 @@ def apply(state: dict, min_mb: int = 64, max_targets: int = 24) -> list[TweakRes
 
 def shader_cache_paths() -> list[Path]:
     local = Path(os.environ.get("LOCALAPPDATA", ""))
-    low = Path(os.environ.get("LOCALAPPDATA", "")) + "Low"  # not real; compute properly
-    # Use known safe cache locations
+    # Use known safe cache locations (always joined with the / operator -
+    # a Path must never be concatenated with a str).
     paths = []
     candidates = [
         local / "D3DSCache",

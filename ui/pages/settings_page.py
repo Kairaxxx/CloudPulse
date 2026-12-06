@@ -1,4 +1,4 @@
-"""Settings tab (v2.0) — opened from the titlebar gear icon.
+﻿"""Settings tab (v2.0) — opened from the titlebar gear icon.
 
 Sections:
 - Language: six languages
@@ -346,7 +346,7 @@ class SettingsPage(QWidget):
         # ---- About ----------------------------------------------------- #
         about = SectionCard("ABOUT")
         i18n.bind(about.title_label, "ABOUT")
-        version = str(cfg.get("app.version", "2.0.0"))
+        version = str(cfg.get("app.version", "2.0.1"))
         self.about_label = QLabel(
             f"CloudPulse v{version}\n"
             f"Config: {cfg.path}\n"
@@ -549,3 +549,4 @@ class SettingsPage(QWidget):
         mode_tone = "color: #E2A93B;" if safety.is_preview() else f"color: {theme.OK};"
         self.mode_label.setStyleSheet(f"{mode_tone} font-size: 10pt; font-weight: 700;")
         self.update()
+
